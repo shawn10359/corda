@@ -1,0 +1,5 @@
+# The image is built on this machine and loaded into the cluster, so it carries no registry
+# prefix and needs no pull secret. Resource requests stay at the chart defaults, which a
+# developer's own cluster has room for.
+image:
+  repository: test-validator

@@ -1,0 +1,112 @@
+# Selected by deploy-protocol.sh for `ENVIRONMENT=devnet-devtest`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+initialize:
+  # The keypair in deployment/test-principals, so a second vault on these program ids can
+  # be created by anyone who needs one. A mainnet deployment names an address of its own.
+  initAuthority: "AokSwM7z3koatviZ1AxRU8mGT95WE25AqvUz4gnhQ9K3"
+  upgradeAuthority: "UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx"
+  # The wallet the pipeline funds the deploy from, so what it did not spend returns there.
+  sweepDestination: "UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx"
+  vault:
+    # The devnet stablecoin these deployments take deposits in.
+    stablecoinMint: "EQMKaXL8b2vyh8j7pngEgXv4JxcScJAF4TH4xR6cxgSf"
+
+    vtokenName: "Corda Equity Premium Income"
+    vtokenSymbol: "EPIC"
+    vtokenUri: "https://app.devtest.devnet.corda.xyz/metadata/epic.json"
+
+    initialConfig:
+      # Soft-launch fees (PROT-3226): mint free, 40 bps on redemption.
+      entryFeeBps: 0
+      exitFeeBps: 40
+      priceToleranceBps: 100
+      # 1000 USDC. Atomic units, so 6 decimals.
+      minInvestment: 1000000000
+      # The two parties outside the deployment. Keypairs in deployment/test-principals, so anyone
+      # who needs to move what collects in their token accounts can; a mainnet deployment names
+      # addresses of its own here instead.
+      feeRecipientOwner: "2fFVWof7Venf3F9CTaM32kRxLpKb8npU7wNzUzSRpmCz"
+      offrampDestinationOwner: "643TNoBZTMQqXAuXKiX4vgMYeERJpsUugQXexiZ2LsSS"
+
+      # The test oracle, whose price an admin sets directly.
+      vtokenOracle:
+        mode: local
+        # About 64 days, after which deposits and redemptions fail on a stale price until the
+        # wrapper admin posts a fresh one.
+        stalenessThresholdSeconds: 5529600
+      # pyth push oracle (devnet USDC)
+      stablecoinOracle:
+        mode: pyth
+        # About 50 minutes, after which deposits and redemptions fail on a stale price until
+        # pyth posts a fresh one.
+        stalenessThresholdSeconds: 3000
+        feedId: "eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"
+        sourceAccount: "Dpw1EAVrSB1ibxiDQyTAW6Zip3J4Btk2x4SgApQCeFbX"
+
+  custodiedSigners:
+    # Curators1
+    transfer_to_tokenizer:
+      address: "5Rdv7wksU9fy1wNphCSxyUtP19HQMDnS7V1GtBJGjtAB"
+    discard_deposit_snapshot:
+      address: "5Rdv7wksU9fy1wNphCSxyUtP19HQMDnS7V1GtBJGjtAB"
+    # Curators2
+    settle_investment:
+      address: "DujJ9GSZDWR2Edx2AKwd4Dk1b8P1EDw1MCgjzbQi1FGC"
+    reject_investment:
+      address: "DujJ9GSZDWR2Edx2AKwd4Dk1b8P1EDw1MCgjzbQi1FGC"
+    create_deposit_snapshot:
+      address: "DujJ9GSZDWR2Edx2AKwd4Dk1b8P1EDw1MCgjzbQi1FGC"
+    add_to_deposit_snapshot:
+      address: "DujJ9GSZDWR2Edx2AKwd4Dk1b8P1EDw1MCgjzbQi1FGC"
+    seal_deposit_snapshot:
+      address: "DujJ9GSZDWR2Edx2AKwd4Dk1b8P1EDw1MCgjzbQi1FGC"
+    # Compliance2
+    freeze_vtoken_account:
+      address: "GxSfCnSuVqxc6XnsLBxXmQd6bXVxmtkczrE9jLQi7FFv"
+    # Compliance3
+    thaw_vtoken_account:
+      address: "6WA9otfYDcLYrJF51jPzTYMQ1yfmX9daVTrg6m4uvYDv"
+    # Guardians1
+    engage_emergency_stop:
+      address: "Fz9o2a22Np92Uekcv3mLKnqYhdhM7aRyqmuMFMXd7G9a"
+    # The DFNS wallet curators connect through the browser
+    pause:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    resume:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    update_vault_config:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    set_deposit_snapshot_totals:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    offset_deposit_redemption:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    settle_from_deposit_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    finalize_deposit_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    create_redemption_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    add_to_redemption_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    seal_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    set_redemption_snapshot_totals:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    settle_redemption:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    cancel_redemption_proposal:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    settle_from_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    finalize_redemption_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    discard_redemption_snapshot:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+    lift_emergency_stop:
+      address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"

@@ -1,0 +1,115 @@
+{{/*
+One ServiceAccount per phase, each holding only what that phase does.
+
+keygen can create Secrets but never read, overwrite or delete one, so a re-run
+cannot rotate a key a service is already mounting. initialize reads the keys it signs with, and can
+deletes the ones which are meant to be ephemeral. Neither can read `investor-gateway-signer`: the vault needs the
+compliance authority's address, which comes from the addresses ConfigMap, not its key.
+
+Known limitation: `resourceNames` on a Kubernetes Role does not constrain
+`create`, so both phases can create Secrets and ConfigMaps of any name in this
+namespace. Narrowing that needs a ValidatingAdmissionPolicy.
+
+The Secret names below track `tools/protocol-init/src/keys.rs`; the services
+mount them by these names too.
+
+These objects belong here while the deploy pipeline's Kubernetes credentials are
+broad enough to create Roles and RoleBindings. Once those are scoped down they
+move to Terraform, where each environment's main.tf declares them.
+*/}}
+{{- $keygen := include "protocol-init.phaseName" (list . "keygen") }}
+{{- $initialize := include "protocol-init.phaseName" (list . "initialize") }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $keygen }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $keygen }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ .Values.configMaps.keyAddresses | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $keygen }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $keygen }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $keygen }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $initialize }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $initialize }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - init-authority
+      - rbac-admin
+      - vtoken-wrapper-admin
+      - stablecoin-wrapper-admin
+      - vtoken-mint
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - init-authority
+      - rbac-admin
+      - vtoken-mint
+    verbs: ["delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames:
+      - {{ .Values.configMaps.idls | quote }}
+      - {{ .Values.configMaps.keyAddresses | quote }}
+      - {{ .Values.configMaps.deployAddresses | quote }}
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ .Values.configMaps.deployAddresses | quote }}]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $initialize }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $initialize }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $initialize }}

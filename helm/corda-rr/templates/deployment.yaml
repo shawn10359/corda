@@ -1,0 +1,182 @@
+{{- $vaultProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-program" "override" .Values.config.vaultProgramId) -}}
+{{- $vaultId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-id" "override" .Values.config.vaultId) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "corda-rr.fullname" . }}
+  labels:
+    {{- include "corda-rr.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "corda-rr.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "corda-rr.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "corda-rr.fullname" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: corda-rr
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.containerPort | quote }}
+            - name: INDEXER_URL
+              value: {{ .Values.config.indexerUrl | quote }}
+            {{- include "protocol-common.solanaEndpointEnv" (dict "root" .
+                  "cluster" .Values.solana.cluster)
+                  | nindent 12 }}
+            {{- with .Values.config.publicSolanaRpcUrl }}
+            - name: PUBLIC_SOLANA_RPC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.investorBackendUrl }}
+            - name: INVESTOR_BACKEND_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: VAULT_PROGRAM_ID
+              value: {{ required "no vault-program in the protocol-deploy-addresses ConfigMap — set config.vaultProgramId to override" $vaultProgramId | quote }}
+            - name: VAULT_ID
+              value: {{ required "no vault-id in the protocol-deploy-addresses ConfigMap — set config.vaultId to override" $vaultId | quote }}
+            {{- with .Values.config.sentryDsn }}
+            - name: PUBLIC_SENTRY_DSN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.publicKycMock }}
+            - name: PUBLIC_KYC_MOCK
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.notifyEnabled }}
+            - name: PUBLIC_NOTIFY_ENABLED
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.publicTurnstileSiteKey }}
+            - name: PUBLIC_TURNSTILE_SITE_KEY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.publicSolanaCluster }}
+            - name: PUBLIC_SOLANA_CLUSTER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.cookiebotCbid }}
+            - name: PUBLIC_COOKIEBOT_CBID
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.posthogKey }}
+            - name: PUBLIC_POSTHOG_KEY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.posthogHost }}
+            - name: POSTHOG_HOST
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.vtokenFactsheetUrl }}
+            - name: PUBLIC_EPIC_FACTSHEET_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: STRUCTURE_TAB
+              value: {{ .Values.config.structureTab | default "off" | quote }}
+            {{- with .Values.config.multiliquidEnabled }}
+            - name: PUBLIC_MULTILIQUID_ENABLED
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.multiliquidSwapUrl }}
+            - name: PUBLIC_MULTILIQUID_SWAP_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.testCutoffIntervalMinutes }}
+            - name: PUBLIC_TEST_NAV_CUTOFF_INTERVAL_MINUTES
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.loopscaleEnabled }}
+            - name: PUBLIC_LOOPSCALE_ENABLED
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.loopscaleVaultUrl }}
+            - name: PUBLIC_LOOPSCALE_VAULT_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- /*
+            Public website URL named in the legal documents (see
+            apps/corda-rr/src/lib/legal-config.ts), and where the
+            terms-declined screen's "Back to Corda.xyz" leaves for — so it
+            also reaches the browser via window.ENV. Derived from this
+            environment's ingress host so no URL is typed into the notice
+            itself; config.siteUrl overrides when the document should name a
+            canonical domain rather than the host it is served on. Unset where
+            the chart renders no ingress (local, CI) — the app defaults.
+            */}}
+            {{- if .Values.config.siteUrl }}
+            - name: SITE_URL
+              value: {{ .Values.config.siteUrl | quote }}
+            {{- else if .Values.ingress.host }}
+            - name: SITE_URL
+              value: {{ printf "https://%s" .Values.ingress.host | quote }}
+            {{- end }}
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.session.secretName }}
+                  key: {{ .Values.session.secretKey }}
+            {{- if .Values.sumsub.enabled }}
+            - name: INVESTOR_SUMSUB_APP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sumsub.secretName }}
+                  key: {{ .Values.sumsub.appTokenKey }}
+            - name: INVESTOR_SUMSUB_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sumsub.secretName }}
+                  key: {{ .Values.sumsub.secretKeyKey }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # /healthz answers without rendering a page, so a slow server render cannot fail a probe.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

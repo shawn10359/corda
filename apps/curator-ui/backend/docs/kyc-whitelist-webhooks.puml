@@ -1,0 +1,62 @@
+@startuml kyc-whitelist-webhooks
+title Curator BFF — KYC-driven vault whitelisting (multi-vault)
+
+actor Investor as Inv
+participant "Sumsub" as Sumsub
+participant "Privy" as Privy
+participant "Curator BFF\n(webhooks)" as BFF
+database "Privy user\ncustom_metadata" as Meta
+participant "Solana\n(vault program)" as Chain
+
+== Flow 1 — KYC approved for a vault (Sumsub webhook) ==
+
+Inv -> Sumsub : Complete KYC for a vault\nexternalUserId = {did}-{vault}
+Sumsub -> BFF : POST /api/webhooks/sumsub\napplicantReviewed = GREEN (HMAC signed)
+activate BFF
+BFF -> BFF : Verify X-Payload-Digest (HMAC-SHA256)\nSplit externalUserId -> (did, vault)
+BFF -> Privy : GET /api/v1/users/{did}
+Privy --> BFF : linked_accounts\n(filter type=wallet, chain_type=solana)
+
+loop each Solana wallet
+  BFF -> Chain : add_to_vtoken_whitelist(wallet) for **vault**\n(idempotent: skip if VaultWhitelistEntry PDA exists)
+  Chain --> BFF : submitted / already whitelisted
+end
+
+BFF -> Meta : append vault to whitelisted_vaults[did]
+BFF --> Sumsub : 200
+deactivate BFF
+
+note right of BFF
+  reviewAnswer != GREEN -> record only,
+  no on-chain removal (per design)
+end note
+
+== Flow 2 — User links a new wallet later (Privy webhook) ==
+
+Inv -> Privy : Link a new wallet
+Privy -> BFF : POST /api/webhooks/privy\nuser.linked_account (Svix signed)
+activate BFF
+BFF -> BFF : Verify Svix signature\nExtract did = user.id
+BFF -> Meta : read whitelisted_vaults[did]
+Meta --> BFF : [vault_a, vault_b, ...]
+BFF -> Privy : GET /api/v1/users/{did}
+Privy --> BFF : linked Solana wallets (incl. new one)
+
+loop each vault in whitelisted_vaults
+  loop each Solana wallet
+    BFF -> Chain : add_to_vtoken_whitelist(wallet) for **vault**\n(idempotent)
+    Chain --> BFF : submitted / already whitelisted
+  end
+end
+
+BFF --> Privy : 200
+deactivate BFF
+
+note over BFF, Chain
+  All whitelist writes are signed by the vtoken-whitelist-signer key,
+  which must hold the RBAC add_to_vtoken_whitelist grant on
+  **each** target vault. Every write is idempotent, so webhook
+  retries and already-whitelisted wallets are safe no-ops.
+end note
+
+@enduml

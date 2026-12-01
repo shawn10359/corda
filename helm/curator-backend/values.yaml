@@ -1,0 +1,268 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/curator-backend
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    memory: 128Mi
+    cpu: 250m
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraEnv: []
+extraVolumeMounts: []
+extraVolumes: []
+
+service:
+  type: ClusterIP
+  port: 8281
+
+ingress:
+  enabled: true
+  className: nginx
+  # The public hostname, set per environment in values-<env>.yaml. No default: a chart
+  # that renders an ingress without one fails rather than serving an unreachable name.
+  host: ""
+  path: /api
+  pathType: Prefix
+  annotations: {}
+  # Standard Ingress `tls` entries, applied to the webhook ingress too. Empty where TLS is
+  # terminated in front of the cluster.
+  tls: []
+
+# Separate ingress for webhook paths that must be publicly reachable (no IP whitelist).
+# Uses the same ingressClassName and host as ingress above, but no whitelist annotation.
+webhookIngress:
+  enabled: true
+  annotations: {}
+  paths:
+    - path: /api/webhooks/sumsub
+      pathType: Prefix
+    - path: /api/webhooks/privy
+      pathType: Prefix
+
+# Which chain this release talks to: devnet, mainnet or localnet. The rpc and websocket urls
+# are built from it, with the api key read from the helius-credentials Secret. Empty instead
+# takes both urls from that Secret's deprecated rpc-url and websocket-url keys.
+solana:
+  cluster: ""
+
+# Non-secret backend config. These are rendered into a config.json ConfigMap
+# (see configmap.yaml) and mounted at /etc/curator-backend/config.json — the
+# backend reads the file, not env vars. Secrets stay as env vars (see the
+# investorPrivy/sumsub sections below).
+config:
+  httpPort: 8281
+  # Upstreams the curator backend proxies to, as the release names those charts
+  # install under. Both are resolved through the pod's search domain, so they reach
+  # whichever namespace this release is in. An environment serving either from
+  # somewhere else overrides it; the backend refuses to start on an empty value
+  # rather than failing every request at runtime.
+  indexerBaseUrl: "http://indexer-query-indexer-query:8180"
+  vaultBaseUrl: "http://investor-backend-investor-backend:8380"
+  # Public Privy values served to the static curator UI by /api/curator/config.
+  # app_id/client_id are public and go in the config file.
+  # Empty default — the real per-env id lives in values-<environment>.yaml.
+  privyAppId: ""
+  privyClientId: ""
+  # CORS: "*" or a comma-separated origin list (not both). Empty is NOT "deny all" — the
+  # backend treats an unset/empty value as "*", so leaving this blank still
+  # allows any origin. Override with the real UI origin(s) to lock CORS down.
+  allowedOrigins: "*"
+  # Key-less endpoint /api/curator/config reports for the browser to sign against. That route is
+  # unauthenticated and served from the curator ingress, so this must never be the keyed
+  # endpoint the backend itself submits through.
+  # Empty leaves the UI without client-side chain access, which is what a throwaway stack wants;
+  # the real per-env value lives in values-<environment>.yaml.
+  publicSolanaRpcUrl: ""
+  # Read from the protocol-deploy-addresses ConfigMap in the release namespace. Set
+  # here only to render with no cluster to read, which is what the chart check does.
+  vaultProgramId: ""
+  rbacProgramId: ""
+  oracleWrapperProgramId: ""
+  # Normal deployment target, read from the ConfigMap as the ids above are. The backend
+  # derives the vault PDA from this ID.
+  # Rendered into the single entry of the config's `vaults` list (multi-vault
+  # support is future work; exactly one vault is required for now).
+  vaultId: ""
+  # Comma-separated JSON paths the backend reads the curator's address from in a request
+  # body. Empty takes the backend's built-in list.
+  addressFieldPaths: ""
+  # Investor-gateway base URL the backend calls to screen wallets (Hypernative,
+  # POST /api/screening) before whitelisting them during KYC. REQUIRED — the
+  # backend refuses to start without it, so a wallet is never whitelisted
+  # unscreened. Passed as the CURATOR_SCREENING_GATEWAY_URL env var, not via
+  # config.json.
+  screeningGatewayUrl: "http://investor-gateway-investor-gateway:8280"
+  # PostHog project key (public) the Sumsub webhook reports KYC outcomes under, for
+  # the investor funnel. Same project as corda-rr's config.posthogKey. Empty sends nothing.
+  posthogKey: ""
+  # PostHog ingestion host. Empty means the EU cloud.
+  posthogHost: ""
+  # Minutes between settlement cut-offs in the curator UI, for test environments that run
+  # the full deposit-to-mint flow in hours. Empty keeps the daily schedule (1:00 PM ET, or
+  # 11:00 AM ET on early-close days, weekdays only). Set the same value as corda-rr's
+  # config.testCutoffIntervalMinutes, so investors and curators see the same cut-offs.
+  testCutoffIntervalMinutes: ""
+
+# Backend signing keypairs, each mounted from a Secret holding a single
+# solana-keygen JSON file. The chart mounts the file at /etc/curator-backend/<key>
+# and points the config there. How the backend signs with them is in
+# apps/curator-ui/backend/README.md, under "Signing".
+signing:
+  # The custody wallets the vault authority grants instructions to, one entry each. A grant to a
+  # wallet missing here is refused. `durableNonceTtlMinutes` is how long a transaction the wallet
+  # signs stays landable. It is required, with no default, because it is the only bound on a
+  # signed custody transaction, and it must fit inside the vault authority's expiry window
+  # (protocol-init's initialize.expiryWindowMinutes). See "Signers" and "Validity windows" in the
+  # backend README.
+  #
+  # Set it per wallet, because turnaround follows the quorum behind the wallet. A 1-of-N key signs while
+  # the caller waits, whereas a 3-of-N one takes as long as reaching three approvers. The window is the
+  # only thing stopping an approval landing long after it stopped being wanted.
+  #
+  #   custodyWallets:
+  #     - address: Cust111111111111111111111111111111111111111
+  #       durableNonceTtlMinutes: 60
+  custodyWallets: []
+  # The key signing the two vToken whitelist instructions, which must be granted to it and to
+  # nothing else. Required. The Secret is the one protocol-init's keygen phase writes under this
+  # name, so it is the same in every namespace.
+  vtokenWhitelist:
+    secretName: vtoken-whitelist-signer
+    key: vtoken-whitelist-signer.json
+  # The authority on every durable-nonce account the backend creates. Required. It must not be a
+  # custody wallet or proposer. See "Durable nonces" in the backend README.
+  nonceAuthority:
+    secretName: curator-backend-nonce-authority
+    key: nonce-authority.json
+  # The protocol payer. One name in every environment, generated in the namespace by
+  # protocol-init's keygen phase and shared with investor-backend. See "The protocol payer"
+  # in the backend README.
+  payer:
+    secretName: protocol-payer
+    key: payer.json
+  # The SquadsV4 multisigs the vault authority grants instructions to, one entry each. A grant to
+  # an off-curve address that is no entry's vault is refused. `vaultIndex` is the vault that holds
+  # the grants. `proposer` is the wallet that opens the proposals: a member with Initiate that is
+  # not the nonce authority. See "Signers" in the backend README.
+  #
+  #   squads:
+  #     - multisig: Squad111111111111111111111111111111111111111
+  #       vaultIndex: 0
+  #       proposer: Prop1111111111111111111111111111111111111111
+  squads: []
+
+# Test/local-only signer for the local-mode oracle. Leave disabled in every
+# production deployment; Chainlink/Data Streams updates use their normal oracle
+# operator path instead.
+localOracle:
+  enabled: false
+  secretName: ""
+  key: vtoken-wrapper-admin.json
+
+# Investor-app Privy credentials used by the Sumsub/Privy webhook routes to
+# resolve investor DIDs to linked Solana wallets. A different Privy app from the
+# curator's own (config.privyAppId), which the browser uses and needs no secret.
+# appId is a public identifier — empty default here; the real per-env id lives in
+# values-<environment>.yaml. appSecret + webhookSecret are sensitive and come
+# from the K8s secret (keys: appSecret, webhookSecret). The configmap only emits
+# investor_privy when enabled AND appId is non-empty.
+investorPrivy:
+  enabled: true
+  appId: ""
+  secretName: curator-backend-investor-privy
+  appSecretKey: appSecret
+  webhookSecretKey: webhookSecret
+
+# Chainlink Data Streams, used to refresh a vault's price feed on demand — see the
+# backend's `/api/curator/oracle/refresh`. Off by default: only environments whose
+# oracle wrappers are Chainlink stream caches have anything to refresh, and only
+# some of them hold API credentials. Where it is off the endpoint answers 503 and
+# the UI submits without refreshing, exactly as it did before the endpoint existed.
+#
+# apiKey and apiSecret are sensitive and come from the K8s Secret. restUrl differs
+# between testnet and mainnet, and accessController is per-network: a wrong one is
+# only visible as a failed verifier CPI when a report is pushed, so both are set
+# explicitly rather than defaulted.
+chainlink:
+  enabled: false
+  restUrl: ""
+  accessController: ""
+  secretName: curator-backend-chainlink
+  apiKeyKey: apiKey
+  apiSecretKey: apiSecret
+
+# Entra ID (Azure AD) single sign-on for the curator surfaces. The backend is a
+# confidential OIDC client: it runs the authorization-code exchange itself and hands
+# the browser only a session cookie, so every authorization decision is made where
+# the transactions are built rather than in the SPA.
+#
+# tenantId and clientId are public identifiers — empty defaults here; the real
+# per-env values live in values-<env>.yaml, exactly as investorPrivy.appId does.
+# clientSecret is sensitive and comes from the K8s Secret (key: clientSecret).
+# The configmap only emits `entra` when enabled, and fails the render if enabled
+# without a tenant and client, so a half-configured deploy never reaches a pod.
+entra:
+  enabled: false
+  tenantId: ""
+  clientId: ""
+  secretName: curator-backend-entra
+  clientSecretKey: clientSecret
+  # Both URIs default to ingress.host, so they cannot drift from the name the app
+  # is actually served on — set them only if Entra is registered against some other
+  # hostname. redirectUri must byte-for-byte equal a redirect URI registered on the
+  # app or the exchange fails with AADSTS50011, and it must stay under /api: the
+  # ingress routes /api here and everything else to the SPA's nginx.
+  redirectUri: ""
+  postLogoutRedirectUri: ""
+  # Also the revocation lag: roles are captured at sign-in and not re-checked, so a
+  # removed operator keeps access until their session expires. Unrelated to the
+  # on-chain expiry window, which bounds a signed transaction's lifetime.
+  sessionTtlSeconds: 3600
+  # App role -> the capabilities it grants. Role names are the app role *values* in
+  # the Entra registration (each assigned to a group there, so membership is managed
+  # in Entra and the names stay identical across environments). Capability names are
+  # fixed in the backend — see apps/curator-ui/backend/src/auth/capability.rs — and a
+  # typo here is a startup error rather than a role that silently grants less.
+  # A user's roles union: holding more roles only ever grants more.
+  roles:
+    Admin: ["vault.read", "vault.config", "vault.lifecycle", "settlement", "whitelist", "emergency"]
+    Curator: ["vault.read", "vault.config", "settlement"]
+    Authority: ["vault.read", "whitelist"]
+    Support: ["vault.read", "vault.lifecycle", "emergency"]
+    Viewer: ["vault.read"]
+
+# Sumsub webhook secret, used to verify the X-Payload-Digest HMAC on inbound Sumsub webhooks.
+sumsub:
+  enabled: true
+  secretName: sumsub-credentials
+  webhookSecretKey: webhookSecret
+
+# The investor records database (packages/investor-records), read through the env vars below rather
+# than config.json. Host, TLS mode and account are set per environment in values-<environment>.yaml;
+# the service refuses to start without them. The mainnet overlays set none yet, so curator-backend
+# cannot be deployed there until they do.
+database:
+  host: ""
+  port: 5432
+  name: investor_records
+  sslmode: ""
+  user: ""
+  passwordSecretName: indexer-database
+  passwordSecretKey: password

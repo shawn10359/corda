@@ -1,0 +1,104 @@
+{{- if not (has .Values.watcher.oracle (list "vtoken" "stablecoin")) -}}
+{{- fail (printf "watcher.oracle must be vtoken or stablecoin, got %q" .Values.watcher.oracle) -}}
+{{- end -}}
+{{- $vaultProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-program" "override" .Values.watcher.vaultProgramId) -}}
+{{- $vaultId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-id" "override" .Values.watcher.vaultId) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "chainlink-watcher.fullname" . }}
+  labels:
+    {{- include "chainlink-watcher.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "chainlink-watcher.selectorLabels" . | nindent 6 }}
+  {{- /* Two watchers pushing the same feed would spend twice for one price. */}}
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "chainlink-watcher.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "chainlink-watcher.fullname" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: chainlink-watcher
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --vault-program
+            - {{ required "no vault-program in the protocol-deploy-addresses ConfigMap — set watcher.vaultProgramId to override" $vaultProgramId | quote }}
+            - --vault-id
+            - {{ required "no vault-id in the protocol-deploy-addresses ConfigMap — set watcher.vaultId to override" $vaultId | quote }}
+            - --oracle
+            - {{ .Values.watcher.oracle | quote }}
+            - --network
+            - {{ .Values.watcher.network | quote }}
+            - --keypair
+            - {{ printf "/etc/chainlink-watcher/%s" .Values.signing.key | quote }}
+            {{- if .Values.watcher.verbose }}
+            - --verbose
+            {{- end }}
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.chainlink.secretName }}
+                  key: {{ .Values.chainlink.apiKeyKey }}
+            - name: API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.chainlink.secretName }}
+                  key: {{ .Values.chainlink.apiSecretKey }}
+            {{- include "protocol-common.solanaEndpointEnv" (dict "root" .
+                  "cluster" .Values.solana.cluster)
+                  | nindent 12 }}
+            {{- /* clap builds --keypair's default from the home directory before it
+                   parses anything, so an unset HOME panics whatever the flag says. */}}
+            - name: HOME
+              value: /tmp
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: signer
+              mountPath: {{ printf "/etc/chainlink-watcher/%s" .Values.signing.key | quote }}
+              subPath: {{ .Values.signing.key | quote }}
+              readOnly: true
+            - name: home
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: signer
+          secret:
+            secretName: {{ .Values.signing.secretName }}
+        - name: home
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

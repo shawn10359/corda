@@ -1,0 +1,21 @@
+[package]
+name = "protocol-read"
+version = "0.1.0"
+description = "Prints the protocol's on-chain accounts"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+clap = { workspace = true }
+program-clients = { path = "../../packages/program-clients" }
+protocol-setup = { path = "../../packages/protocol-setup" }
+serde_json = { workspace = true }
+solana-common = { path = "../../packages/solana-common", features = ["cli-config"] }
+solana-commitment-config = { workspace = true }
+solana-rpc-client = { workspace = true }
+
+[dev-dependencies]
+bytemuck = { workspace = true }

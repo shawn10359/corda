@@ -1,0 +1,6 @@
+# Local dev cluster, against the Postgres deployment/test-stack.sh installs in the namespace.
+
+database:
+  host: test-postgres
+  sslmode: disable
+  user: indexer

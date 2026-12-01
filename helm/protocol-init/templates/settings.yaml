@@ -1,0 +1,56 @@
+{{/*
+protocol-init's settings, mounted into the Job as a file rather than passed as flags: an
+environment's values belong in values-<environment>.yaml next to the Job that reads them,
+and a list survives as a list.
+
+Every vault setting and the oracles' modes and staleness are `required`, so an environment
+that leaves one out fails the render rather than inheriting a number from this chart. The
+feed ids are not: they belong to production mode alone, and the phase itself refuses one in
+local mode.
+
+The guards name their values as `.Values.<path>` rather than through a local, which is what
+lets scripts/check-helm-charts.sh scrape them and render this chart without a values file.
+
+Rendered for every phase, so the ConfigMap this release owns is in place before the Job
+that mounts it is applied. keygen ignores it.
+*/}}
+{{- $vtokenOracle := dict
+      "mode" (required "initialize.vault.initialConfig.vtokenOracle.mode is required" .Values.initialize.vault.initialConfig.vtokenOracle.mode)
+      "stalenessThresholdSeconds" (required "initialize.vault.initialConfig.vtokenOracle.stalenessThresholdSeconds is required" .Values.initialize.vault.initialConfig.vtokenOracle.stalenessThresholdSeconds) -}}
+{{- with .Values.initialize.vault.initialConfig.vtokenOracle.feedId }}{{- $_ := set $vtokenOracle "feedId" . }}{{- end }}
+{{- with .Values.initialize.vault.initialConfig.vtokenOracle.sourceAccount }}{{- $_ := set $vtokenOracle "sourceAccount" . }}{{- end }}
+{{- $stablecoinOracle := dict
+      "mode" (required "initialize.vault.initialConfig.stablecoinOracle.mode is required" .Values.initialize.vault.initialConfig.stablecoinOracle.mode)
+      "stalenessThresholdSeconds" (required "initialize.vault.initialConfig.stablecoinOracle.stalenessThresholdSeconds is required" .Values.initialize.vault.initialConfig.stablecoinOracle.stalenessThresholdSeconds) -}}
+{{- with .Values.initialize.vault.initialConfig.stablecoinOracle.feedId }}{{- $_ := set $stablecoinOracle "feedId" . }}{{- end }}
+{{- with .Values.initialize.vault.initialConfig.stablecoinOracle.sourceAccount }}{{- $_ := set $stablecoinOracle "sourceAccount" . }}{{- end }}
+{{- $settings := dict
+      "initAuthority" (required "initialize.initAuthority is required" .Values.initialize.initAuthority)
+      "upgradeAuthority" (required "initialize.upgradeAuthority is required" .Values.initialize.upgradeAuthority)
+      "sweepDestination" (required "initialize.sweepDestination is required" .Values.initialize.sweepDestination)
+      "expiryWindowMinutes" (required "initialize.expiryWindowMinutes is required" .Values.initialize.expiryWindowMinutes | int)
+      "vault" (dict
+        "stablecoinMint"            (required "initialize.vault.stablecoinMint is required" .Values.initialize.vault.stablecoinMint)
+        "vtokenName"                (.Values.initialize.vault.vtokenName | default "")
+        "vtokenSymbol"              (.Values.initialize.vault.vtokenSymbol | default "")
+        "vtokenUri"                 (.Values.initialize.vault.vtokenUri | default "")
+        "initialConfig" (dict
+          "entryFeeBps"             (required "initialize.vault.initialConfig.entryFeeBps is required" .Values.initialize.vault.initialConfig.entryFeeBps)
+          "exitFeeBps"              (required "initialize.vault.initialConfig.exitFeeBps is required" .Values.initialize.vault.initialConfig.exitFeeBps)
+          "priceToleranceBps"       (required "initialize.vault.initialConfig.priceToleranceBps is required" .Values.initialize.vault.initialConfig.priceToleranceBps)
+          "minInvestment"           (required "initialize.vault.initialConfig.minInvestment is required" .Values.initialize.vault.initialConfig.minInvestment)
+          "feeRecipientOwner"       (required "initialize.vault.initialConfig.feeRecipientOwner is required" .Values.initialize.vault.initialConfig.feeRecipientOwner)
+          "offrampDestinationOwner" (required "initialize.vault.initialConfig.offrampDestinationOwner is required" .Values.initialize.vault.initialConfig.offrampDestinationOwner)
+          "vtokenOracle"            $vtokenOracle
+          "stablecoinOracle"        $stablecoinOracle))
+      "custodiedSigners" (.Values.initialize.custodiedSigners | default dict)
+      "squadsSigners" (.Values.initialize.squadsSigners | default dict) -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "protocol-init.fullname" . }}-settings
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+data:
+  settings.json: |
+    {{- $settings | toPrettyJson | nindent 4 }}

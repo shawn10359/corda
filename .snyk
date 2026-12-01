@@ -1,0 +1,12 @@
+# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.
+version: v1.25.1
+ignore:
+  SNYK-GOLANG-GOLANGORGXNETHTML-21762862:
+    - '*':
+        reason: >-
+          CVE-2026-78661 is in kubectl's HTML parser, and no kubectl 1.35 release
+          has the fix yet. kubectl only reads JSON from the cluster's own API
+          server. PROT-4163
+        expires: 2027-01-31T00:00:00.000Z
+        created: 2026-11-19T08:45:11.000Z
+patch: {}

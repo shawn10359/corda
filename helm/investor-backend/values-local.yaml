@@ -1,0 +1,45 @@
+# Local dev cluster (Docker Desktop). The image is built and loaded into the
+# cluster locally, so use the bare name with no pull secret. No ingress
+# controller runs locally (and a stale nginx admission webhook would fail the
+# release), so that is disabled.
+# Privy is enabled so the authenticated endpoints work locally — notably
+# /v1/auth/accept-agreement, which the corda-rr Master Loan Agreement step calls.
+# The app id is the plain value in privy.appId below; only the app secret comes
+# from the investor-backend-privy secret, which deploy-investor-backend.sh creates
+# from INVESTOR_PRIVY_APP_ID + INVESTOR_PRIVY_APP_SECRET in
+# scripts/local/local.config. Set both there — without the secret the pod won't
+# start — and keep INVESTOR_PRIVY_APP_ID equal to privy.appId below.
+#
+# Selected by deploy-investor-backend.sh for `--environment local`.
+
+solana:
+  cluster: localnet
+
+image:
+  repository: investor-backend
+imagePullSecrets: []
+ingress:
+  enabled: false
+privy:
+  enabled: true
+  appId: "cmng7ts6i01f70ckz449g037l"
+config:
+  # Local is genuinely cross-origin: the browser loads corda-rr from its own
+  # host port-forward while this backend answers on its 127.0.0.1 port-forward,
+  # so the accept-agreement fetch is blocked without an allow-origin header
+  # Set this to the origin corda-rr is served on in the browser — adjust the port
+  # if you forward it elsewhere.
+  corsAllowedOrigins: "http://localhost:3000"
+
+# The Postgres deployment/test-stack.sh installs alongside, in this namespace — a bare service
+# name, resolved through the pod's own search domain.
+database:
+  host: test-postgres
+  sslmode: disable
+  user: indexer
+
+turnstile:
+  enabled: true
+  # Cloudflare's always-pass test secret reports every token as issued on example.com, never the
+  # real hostname: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  allowedHostnames: "example.com"

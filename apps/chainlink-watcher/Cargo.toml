@@ -1,0 +1,24 @@
+[package]
+name = "chainlink-watcher"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+chainlink-data-streams-sdk = { workspace = true }
+chainlink-data-streams-report = { workspace = true }
+chainlink-streams = { path = "../../packages/chainlink-streams" }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+num-bigint = { workspace = true }
+anchor-lang = { workspace = true }
+solana-keypair = { workspace = true }
+solana-rpc-client = { workspace = true }
+solana-signer = { workspace = true }
+solana-transaction = { workspace = true }
+program-clients = { path = "../../packages/program-clients" }
+thiserror = { workspace = true }
+clap = { workspace = true, features = ["env"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,35 @@
+version: v0.1
+testId: corda-app-smoke
+displayName: corda preprod - smoke (5 users)
+testType: Locust
+testPlan: ../locustfile.py
+engineInstances: 2
+env:
+  - name: LOCUST_HOST
+    value: https://app.preprod.mainnet.corda.xyz
+  - name: RUN_PROFILE
+    value: smoke
+  - name: PRIVY_APP_ID
+    value: cmvp05ggm02ii0hk0vdvypesi
+  - name: ENGINES
+    value: '2'
+secrets:
+  - name: PRIVY_WALLETS
+    value: https://cp-preprod-kv.vault.azure.net/secrets/loadtest-privy-wallets
+keyVaultReferenceIdentity: <id-corda-loadtest resource id>
+configurationFiles:
+  - ../privy_siws.py
+failureCriteria:
+  clientMetrics:
+    - percentage(error) > 1
+    - page_home: p95(response_time_ms) > 1500
+    - page_explore: p95(response_time_ms) > 1500
+    - page_vault: p95(response_time_ms) > 1500
+    - page_portfolio: p95(response_time_ms) > 1500
+    - api_wallet_balances: p95(response_time_ms) > 800
+    - api_investor_deposits: p95(response_time_ms) > 800
+    - api_investor_redemptions: p95(response_time_ms) > 800
+    - api_portfolio_history: p95(response_time_ms) > 800
+autoStop:
+  errorPercentage: 50
+  timeWindow: 60

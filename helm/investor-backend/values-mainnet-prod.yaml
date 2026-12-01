@@ -1,0 +1,43 @@
+# Two replicas for HA. The service is stateless, so either pod serves any request.
+# The anti-affinity asks the scheduler to put the two pods in different availability
+# zones; the user pool has nodes in uksouth-1, -2 and -3. It is "preferred" rather
+# than "required", so a zone with no room doesn't leave a pod Pending and fail the
+# deploy's helm --wait; the pod lands in a zone that has room instead. The labels
+# are the chart's selector labels: the chart name and the release name that
+# deployment/deploy-*.sh installs it under.
+replicaCount: 2
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: topology.kubernetes.io/zone
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: investor-backend
+              app.kubernetes.io/instance: investor-backend
+
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+privy:
+  appId: "cmu45umhc003a0clbfcp3oaen"
+
+database:
+  host: corda-protocol-prod-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+# Headroom against a memory leak, in line with the preprod load test (PROT-3928). Requests
+# stay at the chart defaults, so this changes no scheduling, only when a pod is OOMKilled.
+resources:
+  limits:
+    memory: 8Gi
+
+turnstile:
+  enabled: true
+  allowedHostnames: "app.corda.xyz"

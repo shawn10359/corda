@@ -1,0 +1,54 @@
+# Selected by deploy-investor-ui.sh for `--environment devnet-devtest`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-investor
+  host: app.devtest.devnet.corda.xyz
+
+# Browser-facing runtime config (served into window.ENV). Sourced from here
+# rather than pipeline params so the deployed posture is reproducible from git.
+config:
+  # Key-less, browser-safe Solana RPC endpoint the client signs writes against —
+  # unlike the SSR endpoint, which carries the Helius api key and comes from a secret.
+  publicSolanaRpcUrl: "https://rachael-w6x1ux-fast-devnet.helius-rpc.com/"
+  publicSolanaCluster: "devnet"
+  # Sentry DSN for browser and server error reporting. Empty = disabled.
+  sentryDsn: ""
+  # Canonical domain the privacy notice names, pinned so the published notice
+  # reads as the product's address rather than this environment's ingress host
+  # (app.devtest.devnet.corda.xyz). Drop this key to go back to deriving it.
+  siteUrl: "https://app.devtest.devnet.corda.xyz"
+  vtokenFactsheetUrl: "/documents/epic-vault-factsheet-2026-10.pdf"
+  # Structure tab with the hedge provider named (PROT-3925).
+  structureTab: "named"
+  # Multiliquid redeem link (PROT-3664). Off until public launch.
+  multiliquidEnabled: "0"
+  # Loopscale vault link (PROT-3682). Off until the vault is live on Loopscale.
+  loopscaleEnabled: "0"
+  # Must match curator-backend's values-devnet-devtest.yaml.
+  testCutoffIntervalMinutes: 15
+  # Real KYC enforced (no browser mock): the Sumsub WebSDK renders and a GREEN
+  # review drives the curator whitelist webhook, matching devnet/uat/preprod.
+  publicKycMock: "0"
+  # Cookiebot domain group ID, shared with the other hosts the group lists.
+  cookiebotCbid: "8b726388-72ad-4cb7-b707-e51689d7ba9f"
+  # PostHog project shared by devtest and UAT. Public by design.
+  posthogKey: "phc_CfqqJc4eR2rMK2ACvQHSRgazj3RBK7d6XQrgFFoquEPK"
+  # "Get notified" on the upcoming-vault cards, on Cloudflare's always-pass Turnstile test
+  # site key. Needs investor-backend's turnstile on with the matching test secret.
+  notifyEnabled: "1"
+  publicTurnstileSiteKey: "1x00000000000000000000AA"
+
+# SSR-only env (not a chart config key): Sumsub KYC level name.
+extraEnv:
+  - name: SUMSUB_LEVEL_NAME
+    value: "devtest-kyc"
+  # Business verification (Sumsub KYB): a company cannot be created under the
+  # individual level above.
+  - name: SUMSUB_COMPANY_LEVEL_NAME
+    value: "devtest-kyb"

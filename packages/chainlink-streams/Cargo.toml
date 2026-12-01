@@ -1,0 +1,19 @@
+[package]
+name = "chainlink-streams"
+version = "0.1.0"
+description = "Off-chain support for oracle wrappers that cache Chainlink Data Streams reports"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+bigdecimal = { workspace = true }
+chainlink-data-streams-report = { workspace = true }
+const-hex = { workspace = true }
+program-clients = { path = "../program-clients" }
+solana-common = { path = "../solana-common" }
+solana-rpc-client = { workspace = true }
+snap = { workspace = true }
+time = { workspace = true }

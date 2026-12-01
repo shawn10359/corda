@@ -1,0 +1,7 @@
+# ─── UAT environment ──────────────────────────────────────────────────────────
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull

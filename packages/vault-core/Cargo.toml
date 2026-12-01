@@ -1,0 +1,33 @@
+[package]
+name = "vault-core"
+version = "0.1.0"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Off-chain helpers for signing compliance attestations. Pulls in host-only
+# crates (`solana-keypair`, `rand`) so the on-chain program builds (which use
+# vault-core without this feature) stay SBF-safe.
+client = ["dep:solana-keypair", "dep:solana-ed25519-program", "dep:rand"]
+# Host-only tooling: the `compliance_attestation_message` binary and its `base64`
+# dep. Kept separate from `client` and off by default, so nothing on-chain enables
+# it — `base64` never reaches the vault program.
+attestation-message-bin = ["dep:base64"]
+
+[dependencies]
+anchor-lang = { workspace = true }
+base64 = { workspace = true, optional = true }
+bytemuck = { workspace = true }
+oracle_wrapper = { path = "../../programs/oracle_wrapper", features = [ "cpi" ] }
+rand = { workspace = true, optional = true }
+solana-ed25519-program = { workspace = true, optional = true }
+solana-keypair = { workspace = true, optional = true }
+
+# Emits the canonical serialization of a ComplianceAttestationMessage for the
+# investor-gateway conformance test.
+[[bin]]
+name = "compliance_attestation_message"
+required-features = ["attestation-message-bin"]

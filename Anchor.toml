@@ -1,0 +1,34 @@
+[toolchain]
+anchor_version = "1.2.0"
+solana_version = "4.3.0"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+oracle_wrapper = "HExrWEj2rBHut6KJjsRSmP1WxWA1BtVRmSf3FmPcJcob"
+rbac = "4nuAcGWtRWa6gTN1kc9jEX5u3HmbbnnZZ9u8wW8FKJPs"
+vault = "EMDZftqHQgUkj2WB5zGDsGdShWu2GKG8qkhq8AwwSGxa"
+
+[provider]
+cluster = "localnet"
+wallet = ".keys/payer.json"
+
+[scripts]
+# Package flags restrict compilation as well as execution to the on-chain crates.
+# The transaction parser is tested separately with its own Rust toolchain in CI.
+test = "cargo nextest run -p vault -p rbac -p oracle_wrapper -p vault-core -p vault-tests -p rbac-tests && npm run test:vitest"
+
+[hooks]
+
+[test]
+startup_wait = 20000
+shutdown_wait = 2000
+upgradeable = true
+
+[test.validator]
+bind_address = "127.0.0.1"
+url = "https://api.devnet.solana.com"
+ledger = ".anchor/test-ledger"
+rpc_port = 8899

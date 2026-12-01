@@ -1,0 +1,51 @@
+# Local dev cluster (Docker Desktop): image built + loaded locally (bare name, no
+# pull secret). No ingress controller and none of the third-party creds, so
+# disable the public ingress (which cascades to the webhook ingress),
+# investorPrivy and sumsub.
+#
+# Selected by deploy-curator-backend.sh for `--environment local`.
+
+solana:
+  cluster: localnet
+
+image:
+  repository: curator-backend
+ingress:
+  enabled: false
+investorPrivy:
+  enabled: false
+sumsub:
+  enabled: false
+
+config:
+  # Key-less endpoint the browser signs against, reported by /api/curator/config.
+  # Same value corda-rr serves as PUBLIC_SOLANA_RPC_URL.
+  publicSolanaRpcUrl: "http://127.0.0.1:8899"
+  # Unset, unlike every devnet overlay: a deployed environment's app is that environment's,
+  # and pointing a local stack at one puts a shared allowed-origins list in the way of
+  # whoever changes it next. The curator UI cannot sign without a Privy app, so set your own
+  # here — with an allowed origin covering wherever you open the UI — and redeploy
+  # curator-backend. The wallet to connect is deployment/test-principals/curator.json;
+  # see helm/protocol-init/values-local.yaml.
+  #
+  #   privyAppId: "<your own app id>"
+
+localOracle:
+  enabled: true
+  # protocol-init creates this role Secret during keygen; the local oracle
+  # wrapper records this key as its admin during initialization.
+  secretName: vtoken-wrapper-admin
+  key: vtoken-wrapper-admin.json
+
+signing:
+  custodyWallets:
+    # deployment/test-principals/curator.json
+    - address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+      durableNonceTtlMinutes: 60
+
+# The Postgres deployment/test-stack.sh installs alongside, in this namespace — a bare service
+# name, resolved through the pod's own search domain.
+database:
+  host: test-postgres
+  sslmode: disable
+  user: indexer

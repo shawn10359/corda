@@ -1,0 +1,9 @@
+node_modules
+build
+.vercel
+.react-router
+storybook-static
+*.log
+.DS_Store
+.env
+.env.*

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: jvm-common
+description: Shared JVM runtime flags (memory, GC, OOM diagnostics) for the JVM services.
+type: library
+version: 0.1.0

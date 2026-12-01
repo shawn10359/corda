@@ -1,0 +1,11 @@
+[package]
+name = "squad-ixs-builder"
+version = "0.1.0"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+program-clients = { path = "../program-clients" }

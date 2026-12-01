@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "test-validator.fullname" . }}
+  labels:
+    {{- include "test-validator.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    # Only one validator ledger can exist at a time; recreate rather than a
+    # rolling update so an upgrade never runs two instances at once.
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "test-validator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "test-validator.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: test-validator
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # This build hard-asserts io_uring support when setting up its
+          # accounts-db directories. The container runtime's default seccomp
+          # profile blocks io_uring syscalls (ENOSYS, not a real kernel
+          # incompatibility), so relax it for this container specifically.
+          # Scoped to this throwaway, local-only dev validator — not used on
+          # AKS and not reachable outside this pod.
+          securityContext:
+            seccompProfile:
+              type: Unconfined
+          env:
+            # This build of solana-test-validator has a single --bind-address
+            # controlling both gossip and RPC/WS — no separate
+            # --rpc-bind-address exists, and gossip panics on the wildcard
+            # 0.0.0.0 (UnspecifiedIpAddr). The pod's own IP is a real,
+            # concrete address (satisfies gossip) that's also exactly what
+            # the Service routes traffic to (satisfies RPC reachability).
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          command:
+            - solana-test-validator
+          args:
+            # /tmp is world-writable regardless of which user the image runs
+            # as, unlike a fresh top-level directory like /ledger which needs
+            # write access to / itself.
+            - --ledger
+            - /tmp/ledger
+            - --reset
+            - --bind-address
+            - $(POD_IP)
+            # Without --log, solana-test-validator exits once it looks
+            # healthy, leaving the validator as a detached background
+            # process — fine in an interactive shell, fatal in a container,
+            # where the main process exiting tears down everything and the
+            # Deployment just restarts it (CrashLoopBackOff). --log keeps it
+            # in the foreground and streams its log to stdout instead of only
+            # to the ledger's log file.
+            - --log
+            {{/*
+              Loaded upgradeable when an authority is given, which is what a real
+              deploy produces: each program gets a ProgramData account, so the
+              protocol-config bootstrap can prove ownership and the closing
+              rotation has something to move. Without one they load as plain
+              programs, which is enough for anything that only calls them.
+            */}}
+            {{- $auth := .Values.validator.programUpgradeAuthority }}
+            {{- $programs := list
+                  (dict "id" (required "validator.vaultProgramId is required" .Values.validator.vaultProgramId) "so" "vault.so")
+                  (dict "id" (required "validator.oracleWrapperProgramId is required" .Values.validator.oracleWrapperProgramId) "so" "oracle_wrapper.so")
+                  (dict "id" (required "validator.rbacProgramId is required" .Values.validator.rbacProgramId) "so" "rbac.so") }}
+            {{- range $programs }}
+            {{- if $auth }}
+            - --upgradeable-program
+            - {{ .id | quote }}
+            - /programs/{{ .so }}
+            - {{ $auth | quote }}
+            {{- else }}
+            - --bpf-program
+            - {{ .id | quote }}
+            - /programs/{{ .so }}
+            {{- end }}
+            {{- end }}
+            {{/*
+              SquadsV4 and its ProgramConfig, as mainnet has them: the program has no upgrade
+              authority there, so it loads as a plain program whatever the others do.
+            */}}
+            - --bpf-program
+            - SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf
+            - /programs/squads_multisig.so
+            - --account
+            - BSTq9w3kZwNwpBXJEvTZz2G9ZTNyKBvoSeXMvwb4cNZr
+            - /programs/squads_program_config.json
+            {{- range .Values.validator.deactivateFeatures }}
+            - --deactivate-feature
+            - {{ . | quote }}
+            {{- end }}
+          ports:
+            - name: rpc
+              containerPort: 8899
+              protocol: TCP
+            - name: ws
+              containerPort: 8900
+              protocol: TCP
+          # RPC is bound to $POD_IP, not 127.0.0.1 (see the env var above), so
+          # the probes have to target that same address — a plain exec
+          # command array doesn't expand $(POD_IP) the way args does, so this
+          # goes through `sh -c` to get normal shell env-var expansion instead.
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - |
+                  wget -q -O - \
+                    --header 'Content-Type: application/json' \
+                    --post-data '{"jsonrpc":"2.0","id":1,"method":"getLatestBlockhash","params":[{"commitment":"confirmed"}]}' \
+                    http://$POD_IP:8899 \
+                  | grep -q '"blockhash"'
+          livenessProbe:
+            httpGet: { path: /health, port: 8899 }
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: ledger
+              mountPath: /tmp/ledger
+      # Real tmpfs instead of the container's regular writable layer (overlay2,
+      # often routed through virtiofs/gRPC-FUSE on Docker Desktop for Mac) —
+      # io_uring support for file ops is incomplete on those, which is what
+      # was actually causing `assertion failed: io_uring_supported()` even
+      # with the kernel-level sysctl enabled and seccomp unconfined.
+      volumes:
+        - name: ledger
+          emptyDir:
+            medium: Memory
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

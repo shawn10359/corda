@@ -1,0 +1,187 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "curator-backend.fullname" . }}
+  labels:
+    {{- include "curator-backend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "curator-backend.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "curator-backend.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        # Roll the pods when the rendered config.json changes.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "curator-backend.fullname" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: curator-backend
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.config.httpPort }}
+              protocol: TCP
+          env:
+            # Non-secret settings live in the ConfigMap-mounted config.json
+            # (see configmap.yaml). Only the file path and secrets are env vars.
+            - name: CURATOR_BACKEND_CONFIG_PATH
+              value: /etc/curator-backend/config.json
+            {{- include "protocol-common.solanaEndpointEnv" (dict "root" .
+                  "cluster" .Values.solana.cluster)
+                  | nindent 12 }}
+            {{- if .Values.entra.enabled }}
+            - name: CURATOR_ENTRA_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.entra.secretName }}
+                  key: {{ .Values.entra.clientSecretKey }}
+            {{- end }}
+            {{- if .Values.chainlink.enabled }}
+            - name: CHAINLINK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.chainlink.secretName }}
+                  key: {{ .Values.chainlink.apiKeyKey }}
+            - name: CHAINLINK_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.chainlink.secretName }}
+                  key: {{ .Values.chainlink.apiSecretKey }}
+            {{- end }}
+            {{- with .Values.config.screeningGatewayUrl }}
+            - name: CURATOR_SCREENING_GATEWAY_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.posthogKey }}
+            - name: CURATOR_POSTHOG_KEY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.posthogHost }}
+            - name: CURATOR_POSTHOG_HOST
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.investorPrivy.enabled }}
+            - name: INVESTOR_PRIVY_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.investorPrivy.secretName }}
+                  key: {{ .Values.investorPrivy.appSecretKey }}
+            - name: INVESTOR_PRIVY_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.investorPrivy.secretName }}
+                  key: {{ .Values.investorPrivy.webhookSecretKey }}
+            {{- end }}
+            {{- if .Values.sumsub.enabled }}
+            - name: INVESTOR_SUMSUB_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sumsub.secretName }}
+                  key: {{ .Values.sumsub.webhookSecretKey }}
+            {{- end }}
+            - name: INVESTOR_RECORDS_DATABASE_HOST
+              value: {{ required "database.host is required" .Values.database.host | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_NAME
+              value: {{ .Values.database.name | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_USER
+              value: {{ required "database.user is required" .Values.database.user | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_SSLMODE
+              value: {{ required "database.sslmode is required" .Values.database.sslmode | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.passwordSecretName }}
+                  key: {{ .Values.database.passwordSecretKey }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/curator-backend/config.json
+              subPath: config.json
+              readOnly: true
+            - name: vtoken-whitelist-signer
+              mountPath: {{ printf "/etc/curator-backend/%s" (required "signing.vtokenWhitelist.key is required" .Values.signing.vtokenWhitelist.key) | quote }}
+              subPath: {{ .Values.signing.vtokenWhitelist.key | quote }}
+              readOnly: true
+            - name: nonce-authority
+              mountPath: {{ printf "/etc/curator-backend/%s" (required "signing.nonceAuthority.key is required" .Values.signing.nonceAuthority.key) | quote }}
+              subPath: {{ .Values.signing.nonceAuthority.key | quote }}
+              readOnly: true
+            {{- if and .Values.localOracle.enabled .Values.localOracle.secretName }}
+            - name: local-oracle-admin
+              mountPath: {{ printf "/etc/curator-backend/%s" .Values.localOracle.key | quote }}
+              subPath: {{ .Values.localOracle.key | quote }}
+              readOnly: true
+            {{- end }}
+            - name: payer
+              mountPath: {{ printf "/etc/curator-backend/%s" (required "signing.payer.key is required" .Values.signing.payer.key) | quote }}
+              subPath: {{ .Values.signing.payer.key | quote }}
+              readOnly: true
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "curator-backend.fullname" . }}-config
+        - name: vtoken-whitelist-signer
+          secret:
+            secretName: {{ required "signing.vtokenWhitelist.secretName is required" .Values.signing.vtokenWhitelist.secretName }}
+        - name: nonce-authority
+          secret:
+            secretName: {{ required "signing.nonceAuthority.secretName is required" .Values.signing.nonceAuthority.secretName }}
+        {{- if and .Values.localOracle.enabled .Values.localOracle.secretName }}
+        - name: local-oracle-admin
+          secret:
+            secretName: {{ .Values.localOracle.secretName }}
+        {{- end }}
+        - name: payer
+          secret:
+            secretName: {{ required "signing.payer.secretName is required" .Values.signing.payer.secretName }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,11 @@
+# ─── Devnet UAT environment ──────────────────────────────────────────────────────────
+# Selected by deploy-investor-gateway.sh for `--environment devnet-uat`.
+imagePullSecrets:
+  - name: artifactory-pull
+
+gateway:
+  hypernative:
+    # Belongs to the "R3 - Testing Environment" organization in Hypernative.
+    clientId: "zihoFSp1jR0AV5FfVEZG"
+    # "Corda Wallet Screening/KYT" policy
+    screenerPolicyId: "8014e69b-3425-407d-b27e-5eb88091504c"

@@ -1,0 +1,14 @@
+# Selected by deploy-investor-gateway.sh for `--environment devnet-devtest`.
+imagePullSecrets:
+  - name: artifactory-pull
+
+# Hypernative ids are not secrets (only HYPERNATIVE_CLIENT_SECRET is, and the
+# gateway reads that from its own env var / the investor-gateway-hypernative
+# secret). They live here rather than as pipeline params so the deployed config
+# is reproducible from git.
+gateway:
+  hypernative:
+    # Belongs to the "R3 - Testing Environment" organization in Hypernative.
+    clientId: "9rFEExtvth59x9YV921L"
+    # The "Default" policy in the Hypernative console.
+    screenerPolicyId: "ac938c22-4a3b-4f6c-9c1a-e9e7c7e9113d"

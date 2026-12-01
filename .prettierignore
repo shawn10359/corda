@@ -1,0 +1,35 @@
+# Prettier also respects .gitignore; these are tracked files it must not touch.
+
+# Lockfiles
+package-lock.json
+Cargo.lock
+
+# Build output
+target/
+**/dist/
+**/build/
+
+# Solana keypairs are raw byte arrays consumed by tooling; keep them as generated
+deployment/test-principals/*.json
+**/*-keypair.json
+
+# Captured on-chain data replayed by tests; keep the bytes as fetched
+**/tests/fixtures/
+
+# Generated Anchor IDLs
+**/idls/
+apps/corda-rr/src/lib/chain/idl/
+
+# Helm charts: templates use Go templating, which Prettier can't parse, and
+# values/Chart files are kept in Helm's conventional style
+helm/
+
+# Docs are hand-formatted
+**/*.md
+
+# Legal documents: legal-documents.test.ts pins their exact bytes, so any
+# reformat forces a *_LAST_UPDATED review. Their loaders are kept as written too.
+apps/corda-rr/src/content/
+apps/corda-rr/src/lib/legal-documents.ts
+apps/corda-rr/src/lib/legal-documents.test.ts
+apps/corda-rr/app/routes/legal-document-download.ts

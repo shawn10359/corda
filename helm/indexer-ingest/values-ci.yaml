@@ -1,0 +1,23 @@
+# PR smoke test (.ci/deployment-smoke-test.sh via deploy-services.sh). Pulls the
+# published image from the devnet registry, but deploys into a throwaway
+# namespace with minimal resource requests so a full second copy of the stack
+# fits alongside the live devnet release.
+#
+# Selected by deploy-indexer-ingest.sh for `--environment ci`.
+
+solana:
+  cluster: localnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+
+# The Postgres deployment/test-stack.sh installs alongside, in this namespace — a bare service
+# name, resolved through the pod's own search domain.
+database:
+  host: test-postgres
+  sslmode: disable
+  user: indexer

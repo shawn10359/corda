@@ -1,0 +1,63 @@
+{
+  "bind_host": "0.0.0.0",
+  "http_port": 8281,
+  "allowed_origins": "*",
+
+  "indexer_base_url": "http://curator-indexer:8080",
+  "vault_base_url": "http://curator-indexer:8080",
+  "public_solana_rpc_url": "http://127.0.0.1:8899",
+
+  "vault_program_id": "EMDZftqHQgUkj2WB5zGDsGdShWu2GKG8qkhq8AwwSGxa",
+  "rbac_program_id": "4nuAcGWtRWa6gTN1kc9jEX5u3HmbbnnZZ9u8wW8FKJPs",
+  "oracle_wrapper_program_id": "HExrWEj2rBHut6KJjsRSmP1WxWA1BtVRmSf3FmPcJcob",
+
+  "privy": {
+    "app_id": "cmr0h4fz100gi0cl9x9y8b6nn",
+    "client_id": ""
+  },
+
+  "investor_privy": {
+    "app_id": "cmqz9g99n01ii0dl5vahkwywq",
+    "base_url": "https://auth.privy.io"
+  },
+
+  "entra": {
+    "tenant_id": "0dec084a-1092-4c7c-940e-c4f7eff76b4f",
+    "client_id": "0ce70565-503e-4cda-88dd-08c459f6adfc",
+    "redirect_uri": "https://admin.uat.devnet.corda.xyz/api/auth/callback",
+    "post_logout_redirect_uri": "https://admin.uat.devnet.corda.xyz/",
+    "session_ttl_seconds": 3600,
+    "roles": {
+      "Admin": ["vault.read", "vault.config", "vault.lifecycle", "settlement", "whitelist", "emergency"],
+      "Curator": ["vault.read", "vault.config", "settlement"],
+      "Authority": ["vault.read", "whitelist"],
+      "Support": ["vault.read", "vault.lifecycle", "emergency"],
+      "Viewer": ["vault.read"]
+    }
+  },
+
+  "nonce_authority_keypair_path": "/etc/curator-backend/nonce-authority.json",
+  "payer_keypair_path": "/etc/curator-backend/payer.json",
+  "vtoken_whitelist_keypair_path": "/etc/curator-backend/vtoken-whitelist-signer.json",
+
+  "custody_wallets": [
+    {
+      "address": "DyRkUpQxYG2VnP2SkMdQs5BTsVPeKCpSHLxzByc2Sxvj",
+      "durable_nonce_ttl_minutes": 1440
+    }
+  ],
+
+  "squads": [
+    {
+      "multisig": "75hbt6uvDqjPZ9WgFtMhBnTeyHw7cinoHiz4FD2vEz2d",
+      "vault_index": 0,
+      "proposer": "8EKdKDq6GunEvgmJfxuK8fad7zWY4oTjnfKDEfo6weWe"
+    }
+  ],
+
+  "vaults": [
+    {
+      "vault_id": 100
+    }
+  ]
+}

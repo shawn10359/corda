@@ -1,0 +1,188 @@
+[
+  {
+    "name": "one_instruction_all_account_kinds",
+    "payer": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+    "instructions": [
+      {
+        "program_id": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4VigZ",
+        "accounts": [
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+            "is_signer": true,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Viga",
+            "is_signer": true,
+            "is_writable": false
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigb",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigc",
+            "is_signer": false,
+            "is_writable": false
+          }
+        ],
+        "data": "010203"
+      }
+    ],
+    "expected": "020101050102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fc80102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0b0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0c0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0a0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0d01030400010204030001020300"
+  },
+  {
+    "name": "two_instructions_shared_accounts",
+    "payer": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+    "instructions": [
+      {
+        "program_id": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4VigZ",
+        "accounts": [
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+            "is_signer": true,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigb",
+            "is_signer": false,
+            "is_writable": false
+          }
+        ],
+        "data": "09"
+      },
+      {
+        "program_id": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigj",
+        "accounts": [
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigb",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigc",
+            "is_signer": false,
+            "is_writable": false
+          }
+        ],
+        "data": "0807"
+      }
+    ],
+    "expected": "010101050102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fc80102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0c0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0a0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f140102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0d0202020001010009030201040200080700"
+  },
+  {
+    "name": "empty_instruction_data",
+    "payer": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+    "instructions": [
+      {
+        "program_id": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4VigZ",
+        "accounts": [
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+            "is_signer": true,
+            "is_writable": true
+          }
+        ],
+        "data": ""
+      }
+    ],
+    "expected": "010100020102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fc80102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0a01010100000000"
+  },
+  {
+    "name": "data_longer_than_255_bytes",
+    "payer": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+    "instructions": [
+      {
+        "program_id": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4VigZ",
+        "accounts": [
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+            "is_signer": true,
+            "is_writable": true
+          }
+        ],
+        "data": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b"
+      }
+    ],
+    "expected": "010100020102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fc80102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0a010101002c01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b00"
+  },
+  {
+    "name": "many_accounts",
+    "payer": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+    "instructions": [
+      {
+        "program_id": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4VigZ",
+        "accounts": [
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vijq",
+            "is_signer": true,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigu",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigv",
+            "is_signer": false,
+            "is_writable": false
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigw",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigx",
+            "is_signer": false,
+            "is_writable": false
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigy",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigz",
+            "is_signer": false,
+            "is_writable": false
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vih1",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vih2",
+            "is_signer": false,
+            "is_writable": false
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vih3",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vih4",
+            "is_signer": false,
+            "is_writable": false
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vih5",
+            "is_signer": false,
+            "is_writable": true
+          },
+          {
+            "pubkey": "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vih6",
+            "is_signer": false,
+            "is_writable": false
+          }
+        ],
+        "data": "2a"
+      }
+    ],
+    "expected": "0101060e0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fc80102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f1e0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f220102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f240102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f260102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f280102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0a0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f1f0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f210102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f230102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f250102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f270102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2901070d0001080209030a040b050c060d01002a00"
+  }
+]

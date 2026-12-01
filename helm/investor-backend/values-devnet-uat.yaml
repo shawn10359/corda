@@ -1,0 +1,22 @@
+# ─── UAT environment ──────────────────────────────────────────────────────────
+# Selected by deploy-investor-backend.sh for `--environment devnet-uat`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+privy:
+  appId: "cmvl56htb00820hl81n1l00dc"
+
+database:
+  host: corda-protocol-uat-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+turnstile:
+  enabled: true
+  # Cloudflare's always-pass test secret reports every token as issued on example.com, never the
+  # real hostname: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  allowedHostnames: "example.com"

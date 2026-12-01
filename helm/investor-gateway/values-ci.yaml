@@ -1,0 +1,12 @@
+# PR smoke test (.ci/deployment-smoke-test.sh via deploy-services.sh). Pulls the
+# published image from the devnet registry (like devnet), but deploys into a
+# throwaway namespace on the shared cluster with minimal resource requests so a
+# full second copy of the stack fits alongside the live devnet release.
+#
+# Selected by deploy-investor-gateway.sh for `--environment ci`.
+imagePullSecrets:
+  - name: artifactory-pull
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi

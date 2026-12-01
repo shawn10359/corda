@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Disaster Recovery Squad",
+    "create_key": "2uRfvoBRDPmFu9MddxWCknuyycQU7vaAKB6fHXsTireq",
+    "multisig": "Ch8XQmx7zeLcPhwrxYQSWBPyYh688nAkvubZjR2ty4N9",
+    "vault": "2vHbwYv8JUfBdp6ZaMsaLkL8YHMf8uLGGrGxas4n9LWe",
+    "create_signature": "4MmKzaaZj1g5igR7E4r8uLvFh554T4HHQSM9RM377Wwnfbgd586hEgkKxS1bwDTMd4SrSyteZTZBA64jjW62RuLz"
+  },
+  {
+    "name": "DFNS RBAC Admin Squad",
+    "create_key": "54psJCx6SUVM3UmFtauHgrfHMuwAfTFbnEarSBwd3Jqk",
+    "multisig": "63LMVz8ht3gJnEmzRL6TRAJV7QSbACb2xjk2uNPiAzQA",
+    "vault": "3VMSpWqmtcuCWrenPnQB2AG5ePV85SV8Dy3zqsKWmGko",
+    "create_signature": "4MmKzaaZj1g5igR7E4r8uLvFh554T4HHQSM9RM377Wwnfbgd586hEgkKxS1bwDTMd4SrSyteZTZBA64jjW62RuLz"
+  },
+  {
+    "name": "DFNS Upgrade Authority Squad",
+    "create_key": "HKi8ecujJWUGgozsfM3VXEE8FboFtN46SJhzuAnfQrmM",
+    "multisig": "32pfYLt3PZ7GdsWLT8HUjU3GuwFSjegUmPfjx9wUJERJ",
+    "vault": "tehFXa3a4QeA1TT1JTe1JSKSXVUTm7dTYEEYDt1ppiF",
+    "create_signature": "4MmKzaaZj1g5igR7E4r8uLvFh554T4HHQSM9RM377Wwnfbgd586hEgkKxS1bwDTMd4SrSyteZTZBA64jjW62RuLz"
+  },
+  {
+    "name": "DFNS Vault Init Authority Squad",
+    "create_key": "E226QGenLDf9Pfzmx9SooddxPzYxyRRYNEMtqgy4hpVC",
+    "multisig": "BY1hBXSWYRZgMoHmwszFL9b5rhQbesDzgvmLRN5NymrZ",
+    "vault": "AcQBhSFc7dMqLxc5tzMdoaMYy4EMEKQW2kVkNiQvRyV2",
+    "create_signature": "4zDHrjQxdAeFVZEaNAPNpbyabTt2nuy2S5W9e3qZbCfVF8nidZAg8NuFwXQJ549wu9axvTZJPxnsLfGvmNBfadE4"
+  },
+  {
+    "name": "DFNS Operators Squad (Slow)",
+    "create_key": "5KEJgWUmhGLPezr6X3JB8b9H9Fs9HCPZu64y1t8guQ5a",
+    "multisig": "DG3v7xd8WRDdPFLhiPbKUWt1GTc8BSL9TM9zzTa2DoFW",
+    "vault": "FbVJxyPv1ZDDrLBEarXZK6h3pJGMUcsiYp1HHwXhxozq",
+    "create_signature": "4zDHrjQxdAeFVZEaNAPNpbyabTt2nuy2S5W9e3qZbCfVF8nidZAg8NuFwXQJ549wu9axvTZJPxnsLfGvmNBfadE4"
+  },
+  {
+    "name": "DFNS Operators Squad (Medium)",
+    "create_key": "AiVJsqDdBA4rUjz1i2zku9hFoft8nEpBMgVV6Y9W9zyk",
+    "multisig": "DkrksS7Gyx5jp1fKoDn9yWZ2T5jdgp3QjswzpWE8MqUj",
+    "vault": "AGKxcQMsoPwMrPfDZWpKknPXcn5K2yFdhakTrQRKULxr",
+    "create_signature": "4zDHrjQxdAeFVZEaNAPNpbyabTt2nuy2S5W9e3qZbCfVF8nidZAg8NuFwXQJ549wu9axvTZJPxnsLfGvmNBfadE4"
+  },
+  {
+    "name": "DFNS Operators Squad (Fast)",
+    "create_key": "3dzrfJG5KKt7qv23TYeZpn4xzmWwSGjVkN2SXD5Lkdy7",
+    "multisig": "38iGC5HYjVd7MhhXXf9oqFkBNonqwMaoLLRAsgU192Ex",
+    "vault": "4PvHX18CJmXUwYepmzn3hJ5WbQzgAxmQP2bJb3ZyKwV8",
+    "create_signature": "5vKvYmurGKpRoQnrnPqX9xpkFjWYy23WgzjB2xCp5YdpaKQEKgNkbXGco18HjzL2gakceviLiciV5ziyiQRyR9G6"
+  },
+  {
+    "name": "RBAC Admin Parent Squad",
+    "create_key": "3SGQ8khaRh6FiMAHzbjo36ksubp8XZfqqgvx5BBCdYVw",
+    "multisig": "ExCdpLTiohtsog9wcuanTWxXbFjwbQnj5brEJ1NFDejH",
+    "vault": "8xBDB4AjuxQLf5Maz4tL4fiBMU1Ur9dhz3q2beHjgdjq",
+    "create_signature": "5vKvYmurGKpRoQnrnPqX9xpkFjWYy23WgzjB2xCp5YdpaKQEKgNkbXGco18HjzL2gakceviLiciV5ziyiQRyR9G6"
+  },
+  {
+    "name": "Upgrade Authority Parent Squad",
+    "create_key": "Hg4smBKuLWQUaKeEujA2BAqGZbz6ZNbeKPC2vmrCZYDN",
+    "multisig": "ByHsqkkWw9FNAhWmW4KrAThXuJEEAHd5eCoJrk8uLKfF",
+    "vault": "4x8NUPYmVhBPFys6cq64ZQi12Z7SSyc7yUZUsKbHFvj1",
+    "create_signature": "5vKvYmurGKpRoQnrnPqX9xpkFjWYy23WgzjB2xCp5YdpaKQEKgNkbXGco18HjzL2gakceviLiciV5ziyiQRyR9G6"
+  },
+  {
+    "name": "Vault Init Authority Parent Squad",
+    "create_key": "Fpt1PJi16ns6MccncuNsZFSKbtEzed5HixFTJ2XbS4jX",
+    "multisig": "HakfBb2TLjAGMx1ZL6ybpZ558PT6gKyzzhCKbXLmrZvD",
+    "vault": "8BDFyTtvTYjUfwdSt4qcjaygnixnEddvcgfqtkuyqUqb",
+    "create_signature": "2ZxjFx9JQQN79KYbnmoTyvWBq37UoPMD5Rbk4kMuxVp6VWEC3oVyqKfsX9rGSHexfSceGyjK3sTFb3YsnZGKb8D3"
+  }
+]

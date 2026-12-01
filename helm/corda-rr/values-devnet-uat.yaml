@@ -1,0 +1,54 @@
+# ─── UAT environment ──────────────────────────────────────────────────────────
+# DNS: app.uat.devnet.corda.xyz (CNAME → investor-ui-uat.uksouth.cloudapp.azure.com)
+# Cloudflare proxy mode — TLS terminated at Cloudflare edge, HTTP to traefik.
+# Selected by deploy-investor-ui.sh for `--environment devnet-uat`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-investor
+  host: app.uat.devnet.corda.xyz
+
+config:
+  # Key-less, browser-safe Solana RPC endpoint for client-side signing.
+  publicSolanaRpcUrl: "https://rachael-w6x1ux-fast-devnet.helius-rpc.com/"
+  publicSolanaCluster: "devnet"
+  # Sentry DSN for browser and server error reporting. Empty = disabled.
+  sentryDsn: ""
+  # Real KYC enforced (no browser mock).
+  publicKycMock: "0"
+  siteUrl: "https://app.uat.devnet.corda.xyz"
+  vtokenFactsheetUrl: "/documents/epic-vault-factsheet-2026-10.pdf"
+  # Structure tab with the hedge provider named (PROT-3925).
+  structureTab: "named"
+  # Cookiebot domain group ID, shared with the other hosts the group lists.
+  cookiebotCbid: "8b726388-72ad-4cb7-b707-e51689d7ba9f"
+  # Multiliquid redeem link (PROT-3664). On in UAT for testing; links to the
+  # chart's mainnet EPIC -> USDC swap until Multiliquid gives us a staging pool.
+  multiliquidEnabled: "1"
+  # Loopscale vault link (PROT-3682). On in UAT for testing; links to
+  # https://app.loopscale.com/loops/epic-usdc/
+  loopscaleEnabled: "1"
+  # Must match curator-backend's values-devnet-uat.yaml.
+  testCutoffIntervalMinutes: 15
+  # PostHog project shared by devtest and UAT. Public by design.
+  posthogKey: "phc_CfqqJc4eR2rMK2ACvQHSRgazj3RBK7d6XQrgFFoquEPK"
+  # "Get notified" on the upcoming-vault cards, on Cloudflare's always-pass Turnstile test
+  # site key. Needs investor-backend's turnstile on with the matching test secret.
+  notifyEnabled: "1"
+  publicTurnstileSiteKey: "1x00000000000000000000AA"
+
+extraEnv:
+  # The level an applicant is created under, which is also what decides where
+  # Sumsub delivers the review webhook — a level belonging to another environment
+  # sends this environment's applicants there instead.
+  - name: SUMSUB_LEVEL_NAME
+    value: "KYC - Jurisdiction - UAT"
+  # Business verification (Sumsub KYB): a company cannot be created under the
+  # individual level above.
+  - name: SUMSUB_COMPANY_LEVEL_NAME
+    value: "KYB Jurisdiction - UAT"

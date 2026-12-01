@@ -1,0 +1,30 @@
+# PR smoke test (.ci/deployment-smoke-test.sh via deploy-services.sh): pulls the
+# devnet-registry image, but deploys internally into a throwaway namespace — no
+# public ingress (would collide with the live devnet release's), no sumsub (no
+# creds here; browser-side KYC mock on instead), and minimal resource requests
+# so a full second copy of the stack fits alongside the live release.
+#
+# Selected by deploy-investor-ui.sh for `--environment ci`.
+
+solana:
+  cluster: localnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+ingress:
+  enabled: false
+sumsub:
+  enabled: false
+config:
+  publicKycMock: "1"
+# Set the Privy app id directly (public, non-secret) rather than relying on
+# investor-backend /v1/config — the smoke stack doesn't configure the backend's
+# Privy app secret, so /v1/config would report Privy disabled and corda-rr's root
+# loader would throw.
+extraEnv:
+  - name: PUBLIC_PRIVY_APP_ID
+    value: "cmng7ts6i01f70ckz449g037l"
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi

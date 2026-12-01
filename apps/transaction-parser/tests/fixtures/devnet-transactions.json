@@ -1,0 +1,279 @@
+[
+  {
+    "signature": "218C83xfRpPPvcw3zYVQCGdbDaAyqit1EgnWfcpJPpY9FG8CDzazYqpN9KfmTPRzLDAFev3RThRNg8gXvvVhUHpq",
+    "slot": 496685885,
+    "transaction": "AjIfube8gyQNQxKO+sFb2pAOlz45Mcs5ZDG8vyXMWT1ig5SvGz0TH/gNY5prRr2ha02h5GcYCe/pFkh0D5Lbtw4BrNHiLd1BMVWelLXuoyGFRyVJ3zTbAJWRTEt/V3pPc/CDRbAVbuIE6CPyEllSYmyuCs8nFYyT+4q4WzU34ZALAgEDB0XZkAyBxtWrUkCEoIqhP+dYcjAJHGjOUlOG0CJmMAddKeWbvQPT2ZJSkwJ/I3mBYvEUc68lxeyfP9mYDYPEK9RmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXRePfEUpFXJwoPt3vgu88cBoSQLCVHcQ+7dZBX7lXhmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAByb2vuo9fbEQbwxyCpiKC06+vPQr5EwEM3CQGFyvbzSqikWlfSB+sHf3zAEUJq1kfIiZY7XW3E/ZPHJg0i7iyJH+UlCnJdP0O32qEDAwprOWVBgC8lmd2m5E64k4MpSGECBQcCAAMAAQYEBQAAAAAABQICASEdjZgM/Kjshs7b+ZzADzg2rAOW3rFGtCvTJz7k2j4azkw=",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "bind_vault"
+      },
+      {
+        "program": "rbac",
+        "name": "set_rent_destination"
+      }
+    ]
+  },
+  {
+    "signature": "2Br43Lz8BJDoXrYsZS31ie7pcYagxsN8t2Bdf1wR3DBhzoWf22uiHUnBZb6ZGMDy3LS281Z5cJWUZP3ifiNZBvWQ",
+    "slot": 496685985,
+    "transaction": "ATtetL62slh6iFx8pPSJfRKGOMHt5Xhj26+vTSa4P4q0eAJJse3q4XezIVvnyMsg/PH3qA8fAXxo4Iv/fGZwYQ0BAAIElxMDxUnjB9+ARLC9XwGY1uWZ/T9l7hRoSXhqwMFs1/QQ4P+IGHvHZ3GZv9VW1hQATRcJzRXaUvZ8ikmmoX9g1oBqihiSjB/XcZEpBZkXIH1KSirz5LUIN3a2z4gg1gChqKRaV9IH6wd/fMARQmrWR8iJljtdbcT9k8cmDSLuLIntjtZpbQK0GuwygP0S9mQZiGVA1E5Mw37nQCVDRLfhsQEDBAEAAwIhJJGzBoPRdQm2A3KUq4QlNmXX8ERxP7uZNcgw4m3WVyyu",
+    "expected": [
+      {
+        "program": "vault",
+        "name": "reset_init_authority"
+      }
+    ]
+  },
+  {
+    "signature": "2EnFwQTXvWfQ54d82fdAYRt7Ye69CkdjpyKFS1nWncJ9pW73HbWR6T6LQyka2tekWocEEbn3jDhJZjRCwGgWNfZx",
+    "slot": 496685889,
+    "transaction": "Aj3mjkOV5HFz6p5i1t0oRpQLMBsD2YEP59wNgr8GYHYUV4ts0RGfelnQpcVMkWbRAO1rKYvjmI+ryRvg3O54zgc0PhBnK2Eul7stFzbGXxUFgACNl6B9bDsruv47eDYT6gpY9iulbi+OrSHw9gvuQ+XpDcVFKdtTGG8g6Zi/Ih8FAgEBBEXZkAyBxtWrUkCEoIqhP+dYcjAJHGjOUlOG0CJmMAddKeWbvQPT2ZJSkwJ/I3mBYvEUc68lxeyfP9mYDYPEK9RmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNKTigtWIZhTDrYQyLdme7BWBJqTY2RjFGKLie+r31A5QIIAwICASICAaCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICA6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICBKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICB6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICCKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICCqCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICC6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICDKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stsh",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      }
+    ]
+  },
+  {
+    "signature": "33TT8kTvPc5Tmod3pp92n3g72fF68r2W65HS4L3VNPicdRXxXhfi5T4BAGnJxCuPUBgS2ubrxrxc7sokrZQhQkY2",
+    "slot": 496685897,
+    "transaction": "AmYm6TqjBvavK3ae4HoqOOvyu5u0cwCnZzqB4yqi+enT1MK9RTfXmsdOo5LkaAfJGn4qfiELwBKqOOh6QweGOwuKoplmGEjH2jfzhJOuWgnjfdd809Ye0d2n/v2t2IHtVyVT/O1TzgyajwtEAjlev5dcwR6L2jjgG9/VvGua0HUAAgEBBEXZkAyBxtWrUkCEoIqhP+dYcjAJHGjOUlOG0CJmMAddKeWbvQPT2ZJSkwJ/I3mBYvEUc68lxeyfP9mYDYPEK9RmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNKp6AUA6rZt6D0Geqyf19YzLyLvYvEqBGkRGcHF+QZ0F0IAwICASICFqCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICF6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICGKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICGaCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICGqCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICG6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICHKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICHqCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stsh",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      }
+    ]
+  },
+  {
+    "signature": "3FHw9aPA2ss4vRGqA6GejuPc6rJv3HrkJMo7c2BxhaMWb2kAu3uiACtKFLyygywT33fjXmsUsYgsaWUxVEEmwNj1",
+    "slot": 496685908,
+    "transaction": "AnBb3OGiIpwJCBjZF9acW8Wizky0dMm5YqZ8rxGCZP1jDA60CU37N+yE5CjohR8ex8PoVDUvNw8zZaLYQ46NYgg8eegEtsmkcxWyOLiMou4q/l08XfzU9MxHEMulVHulYI5t+lKYFnFkmXGHiryGIfg1Brqp3lUIoFfvVgpIN/AHAgEBBEXZkAyBxtWrUkCEoIqhP+dYcjAJHGjOUlOG0CJmMAddKeWbvQPT2ZJSkwJ/I3mBYvEUc68lxeyfP9mYDYPEK9RmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNKV+yOCAqhmMhAqKRPvSOnLZBQe6Fao8hmVOi/m7b+7z0CAwICASICBchET87PgUcao7ILiERQizT2gNNFSErZmL9NRBYShsW9AwICASICBshET87PgUcao7ILiERQizT2gNNFSErZmL9NRBYShsW9",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      }
+    ]
+  },
+  {
+    "signature": "3QQQVD1EAMehBNgFunRvwc16mKaVCjfCV91Ax6fKcFfVu1Ni9CRwRts5ygw6xpiS3iMF5r1Yy8bYZVWLghZm7m8Q",
+    "slot": 498307044,
+    "transaction": "A3g3YHVmFApuKO27Co9g9S0JVIN/Kn2pgHsuYmkOXd+1yFR7Ot4qQUunAfQoUVUBNmIdM5z3zy30Ix6bttgwLA31DU/UnzxS2k6q1TjtcDMWT1p+vlIDigdnvvSMtaNnCzITzR686CKWKYmm0Zjz5QW1DojjHe2JpmyEcMneTUUKrj7u2UPj9dDoqV1k8ljjYTR7R+J0gLH9un2GjvzPXGbW28QKZxiaf3yZt60o0xJ/ms2Rox+BBF3Pk+yA2NYECAMCBw+NmAz8qOyGztv5nMAPODasA5besUa0K9MnPuTaPhrOTAm3Xnq5/4tL7BJ46yZK0fePUbzGdbi+6gNMHhR6Zv37oIifbe88mLhs9dVP+9WTmuGh62Y4KNXqzaFLFD6y2yFL9lkF0A1IX0Ke1aGhNVdXhdOZz/2eUPS1Oa8mT7EvbWd+M2G2viTWGkgkZX0M1SXoqANHdxmyls2CZNPPWFuKdF498RSkVcnCg+3e+C7zxwGhJAsJUdxD7t1kFfuVeGaUjjsGVOa27N0btn6qJulznZPYfrQlChoiIa0wV5xTvfWg/C7xV06syOe99W5Ql7KUYlTTGNgi+MJ8+jFvTmzZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGp9UXGSxWjuCKhF9z0peIzwNcMUWyGrNE2AYuqUAAAAbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpZplVTmXLeOBGcKAmbsZBRZifTWx7jYo+5y8h4XZDPcVyb2vuo9fbEQbwxyCpiKC06+vPQr5EwEM3CQGFyvbzSqikWlfSB+sHf3zAEUJq1kfIiZY7XW3E/ZPHJg0i7iyJxyND0G14EFmmGfRRUR2N7fEytcx7XWRW/Jiq208LlLRmnVf1RrqJWjGpL3cmjaCk8Ui27ONpy2564H2Xr/MDVwIIAwYJAQQEAAAADAkLBQINBAcDDgoJCV4hqGoAAAAA",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "transfer_to_tokenizer"
+      }
+    ]
+  },
+  {
+    "signature": "4G8VZshhQQjTZ2P9WQPTsm8wfQjp85YbY5N6nevYJEgibbzfzsreE5godwYfaD6Rtn1uaTLwWUwpDR97gbeMnjpB",
+    "slot": 496685766,
+    "transaction": "AaMZCzGGBKEPtHN0+YtrPnjTdglrjAG/M2NpVu1nx2gfjHMr5sx9QeumZN/JZ1jiObbtObJ3O/UHrFvFspbBRQABAAMFlxMDxUnjB9+ARLC9XwGY1uWZ/T9l7hRoSXhqwMFs1/QQ4P+IGHvHZ3GZv9VW1hQATRcJzRXaUvZ8ikmmoX9g1gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgGqKGJKMH9dxkSkFmRcgfUpKKvPktQg3drbPiCDWAKGopFpX0gfrB398wBFCatZHyImWO11txP2TxyYNIu4sif/qCtLGZEcrX1/VW+Kjj1LSRakU2P8/9lRCgf2Z435fAQQGAQAABAMCISJF2ZAMgcbVq1JAhKCKoT/nWHIwCRxozlJThtAiZjAHXQ==",
+    "expected": [
+      {
+        "program": "vault",
+        "name": "initialize_protocol_config"
+      }
+    ]
+  },
+  {
+    "signature": "4jrPgCVAJM4cotamyB6MWKwAqX5V4ZnH5CC2ZZBPeCpcrWj1mMCxAiycj29ZwSd5h1hZwy9aEuswC4kb6mybM2hP",
+    "slot": 498274612,
+    "transaction": "ArsBKuoVkilw9JmVfEc2eXkFV1P3RzTdmT+xKW1YEAY6qt404xq8K+UgaH2A/g5R0lDCPt9O6pfZslNOr5v05ArCJ7nRH5FSA30m1w2KfMlgUWZCeR0l/0htHRp5p7Wyn1TZWFNQd50PHv2rdkHBGUP1aGsP9wP3J4eSfC4HiKAGAgAID42YDPyo7IbO2/mcwA84NqwDlt6xRrQr0yc+5No+Gs5MvAMToMSpvQFp+AyikIY1CAIyd295jsIxkIuuw1XbjLxnfjNhtr4k1hpIJGV9DNUl6KgDR3cZspbNgmTTz1hbinRePfEUpFXJwoPt3vgu88cBoSQLCVHcQ+7dZBX7lXhmx/OkSSEqeBeVHdZjjPU6KylEh/6WbQHBR6yAxpIP+mr1oPwu8VdOrMjnvfVuUJeylGJU0xjYIvjCfPoxb05s2f7mEAwpuO1LAp9KNU/J3mj65WiE2dBlnLFD6ZaGmyEjAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADfUbWfJP7vhL5Qo+DjUD/BXB0SSf0imT8ynBEgAAAAAan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAABt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKk3xIIQxeup+q8PF4j984YPudQpguTDdZxCCaTFdqC2AGrb0oYTW7oWS86t/LOA+53uhWK6olvyOuXrLJsu7xRhqKRaV9IH6wd/fMARQmrWR8iJljtdbcT9k8cmDSLuLInHI0PQbXgQWaYZ9FFRHY3t8TK1zHtdZFb8mKrbTwuUtDAe1VrdB8pULEsU5Ayz24YH4zxVAzlHLO6/B76FyFTpAggAqAIBADAA//8QAP//cAC4AP//lz+XqCQG2QOOnWITCEC7tjxPuULg6tTZcQHATz1DmzsIbwSGA9QAY4SMCEoXkJU50OnxZ+XHcg4yWsoavlmWf5HSEW0XhvYbB+GPStrcZnvGh8gYuQT4w07GZ7j1MDoJQ09SREFfQ09NUExJQU5DRV9BVFRFU1RBVElPTl9WMaikWlfSB+sHf3zAEUJq1kfIiZY7XW3E/ZPHJg0i7iyJdF498RSkVcnCg+3e+C7zxwGhJAsJUdxD7t1kFfuVeGa8AxOgxKm9AWn4DKKQhjUIAjJ3b3mOwjGQi67DVduMvAAAypo7AAAAAEtA9LZfEWBnx/+nagAAAAAQjJPivkSJt+AZA9GOS+2PWoja6K+S5k/3fKJOgAh0Ng0NAwIAAQQFBg4LDAkKBzkJAMqaOwAAAABLQPS2XxFgZ8f/p2oAAAAAEIyT4r5EibfgGQPRjkvtj1qI2uivkuZP93yiToAIdDY=",
+    "expected": [
+      {
+        "program": "vault",
+        "name": "create_investment_proposal"
+      }
+    ]
+  },
+  {
+    "signature": "54KZsESjLi4bpUN4Dr3fAdEvpQ2euRQfBgMyWTBguvEBWfK3Zn8GkrzcwaUGTsgnxXPXjZMxVNLjeQADAJmYe1gt",
+    "slot": 496696035,
+    "transaction": "AsruXtRH/dXREpUkIdhE4Br8ltLA+71mpeWGcqpCm6oX6nfz2+loozRA8e9KobN2lHR4wEoCyC2imnhR5BJvAAEBcgl9QER4vgznjJSgJyOqaDzzUt6GQtWXfT//STVKrLhsyxaUfdkOAUgmmdeYlTU9JSDT+yg7RZ36wrJlCjgDAgEGCY2YDPyo7IbO2/mcwA84NqwDlt6xRrQr0yc+5No+Gs5MyERPzs+BRxqjsguIRFCLNPaA00VIStmYv01EFhKGxb1b9BQ/Q9t+5E+FL/mJ55Vn/L0EHlkETbRZ9xLbq8BqQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN8SCEMXrqfqvDxeI/fOGD7nUKYLkw3WcQgmkxXagtgBmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNKdF498RSkVcnCg+3e+C7zxwGhJAsJUdxD7t1kFfuVeGaopFpX0gfrB398wBFCatZHyImWO11txP2TxyYNIu4siXS08yWeTzmftZM5HJWarm0uGLAgEaeYJsMOi1dHYy1yAQYIBQcBCAAEAgMpBtEXjfOL2SKWh6wtNg2wY9lB7oY6AIzsevbzUnrjpiFJpAmkagAAAAA=",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "add_to_vtoken_whitelist"
+      }
+    ]
+  },
+  {
+    "signature": "59P56ZV3J96cyfsDoEty8kcXZRiZrJNWwbDXELCjSsVawJNAJ5idzxhcYqYB8H7VBVMZyznuK3Wk5fTzCeMS2oCT",
+    "slot": 496694949,
+    "transaction": "A89Lh+rOJVVPj4eRNCEZB7T3H9dRryuiUlkwor+XqP4D5d91u1SQasRxewEY3Aj0hr1DgDLncXyh7+6UKhOc0Ah6ES1ZHeb6n/Oo6yzIgvWFTviTcg2MGWMyRUzQdFEtKcllwcerNALGBi0Z4LM1otaxSrQuEM68pOhHsU3k0D0KkeKnmMJOue9lQLAtyzxQD4IZ7VJ05MlgnapPwiYTYXL5zRb1aeDtUswnGVn0K2V/kN98TQy4JIgKSD1BgEy+DQMCBQqNmAz8qOyGztv5nMAPODasA5besUa0K9MnPuTaPhrOTAm3Xnq5/4tL7BJ46yZK0fePUbzGdbi+6gNMHhR6Zv37oIifbe88mLhs9dVP+9WTmuGh62Y4KNXqzaFLFD6y2yEV3Sf38jpYt2q8BKSQXxgq/pwHlb6tx6C7U7wn3gl4JXRePfEUpFXJwoPt3vgu88cBoSQLCVHcQ+7dZBX7lXhmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGp9UXGSxWjuCKhF9z0peIzwNcMUWyGrNE2AYuqUAAAGaZVU5ly3jgRnCgJm7GQUWYn01se42KPucvIeF2Qz3Fcm9r7qPX2xEG8McgqYigtOvrz0K+RMBDNwkBhcr280qopFpX0gfrB398wBFCatZHyImWO11txP2TxyYNIu4siSABa7U24lCTcBubNLLSboKxNWIf+i96onTEAAZlMmYcAgUDAwYBBAQAAAAIBAcEAgkLBAEBvhWkagAAAAA=",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "resume"
+      }
+    ]
+  },
+  {
+    "signature": "5D4pNgq7yTL3KaEpWPwiSF1WmENUJtKbu9hGirmCoenS4svhkHcwfm95TfEc9Z1ZVL1BSwiTVDpTjQ5DfcXVzC6o",
+    "slot": 498265944,
+    "transaction": "AtJ5HD9YCjHea3UB0FN10klBc8hrnSCOymP+GhK+RE746sVPklwwJXqJ+a+OcgVqbG8BMIS64p+jI6w48AwExQTQze8dZ5pPoehzGavFv+xLIFeeFATWMSS3KMiiQIzqd8PUmy6uuUzIchhj8+0kOXPFscH9+H7PMpYfKaM1mpQMAgEGCY2YDPyo7IbO2/mcwA84NqwDlt6xRrQr0yc+5No+Gs5MyERPzs+BRxqjsguIRFCLNPaA00VIStmYv01EFhKGxb1q29KGE1u6FkvOrfyzgPud7oViuqJb8jrl6yybLu8UYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN8SCEMXrqfqvDxeI/fOGD7nUKYLkw3WcQgmkxXagtgBmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNKdF498RSkVcnCg+3e+C7zxwGhJAsJUdxD7t1kFfuVeGaopFpX0gfrB398wBFCatZHyImWO11txP2TxyYNIu4siRVMOm2TF3sA5k4nkJWrqhECwbJF3fw63BKlQOlXs2h9AQYIBQcBCAAEAgMpBrwDE6DEqb0BafgMopCGNQgCMndveY7CMZCLrsNV24y8QfqnagAAAAA=",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "add_to_vtoken_whitelist"
+      }
+    ]
+  },
+  {
+    "signature": "61Aaub3QhASNW5437ysCtiwaBu9DvPaK7HJw3JUS31dmZG2vviHD7oQV6vJx5SqDyTAb2hhz1TURP6Pvf4ExoovE",
+    "slot": 496685880,
+    "transaction": "Afo6PVrSW82FjOjfo6lsVkMOt9ao7HIVBMe3RGr1z0luStD2ALpM9GUidJcQHsN9pMQ00JsRMQafFdemv6BEWgcBAAwPRdmQDIHG1atSQISgiqE/51hyMAkcaM5SU4bQImYwB110Xj3xFKRVycKD7d74LvPHAaEkCwlR3EPu3WQV+5V4Zv7mEAwpuO1LAp9KNU/J3mj65WiE2dBlnLFD6ZaGmyEjAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqRDg/4gYe8dncZm/1VbWFABNFwnNFdpS9nyKSaahf2DWN8SCEMXrqfqvDxeI/fOGD7nUKYLkw3WcQgmkxXagtgBJrrLL0HDOEg02He+1TQqRWOLdcS+Jmtg+QftwBDBeKUv2WQXQDUhfQp7VoaE1V1eF05nP/Z5Q9LU5ryZPsS9teZ9tHnD8CyyTz5ybB6WaIRNz2kBXZkrieZ2i4fWZd3+ajGTX1ZqYAYXE7o8FO1Kyp+KDbXCIq6DrCfNC/NOlfaikWlfSB+sHf3zAEUJq1kfIiZY7XW3E/ZPHJg0i7iyJxyND0G14EFmmGfRRUR2N7fEytcx7XWRW/Jiq208LlLT1oPwu8VdOrMjnvfVuUJeylGJU0xjYIvjCfPoxb05s2f15dWXnarXqzc9U15jhTr1u1t1x90EKBnviPEft4NdE/Ny+FulKzNELvjAV4fxA7wVe40qddYG0pUOLNzYEzQQCCw4BAAAFDAYNDgoICQcEA7cBAHaC6XkuPlEglz+XqCQG2QOOnWITCEC7tjxPuULg6tTZcQHATz1DmztAQg8AAAAAAAAAGQBkAHmfbR5w/Assk8+cmwelmiETc9pAV2ZK4nmdouH1mXd/S3JyRYydVEb1lOvkLJQt+MobP1ThVCJ6Q6TdQlc3DWpJrrLL0HDOEg02He+1TQqRWOLdcS+Jmtg+QftwBDBeKb6TmoMJ9WQHGH//MKxUsWlJi+mfbY4b/UJEaAzU99HiCwYBAAwCBAMBHQ==",
+    "expected": [
+      {
+        "program": "vault",
+        "name": "initialize_vault"
+      },
+      {
+        "program": "vault",
+        "name": "initialize_fee_escrow"
+      }
+    ]
+  },
+  {
+    "signature": "77qh1Ga5vUMsKvpSWFMT527piC4TGKLb5dh2jhiFWDxhM9Ja62fADESpd9LbmzB7XGp4E9v9CyiN9EYcaRkFAmh",
+    "slot": 498280060,
+    "transaction": "AwVGnwF7MeJ/CZlYB0Nm+iSoTaLhRmd6g3cwcSyhlXYuL8rLZeOc+mLRgdIbnj/hu50ptub6dOuVUt0mIzkD7gSYoQBOVg+4PXaZAX4+thDghQ/FpmCfm/Z44TW2gkJSA8seG41Qo+DCaAuD3kNXqCQn6KTfeAaj/hnntqROSakNkL2q2M4LFcl0AjVl/9yCsNkOM3dOYhJCh25c0Ujq80uQ7hd/wOkEc7Ykd/xOqLl/HvRXTIuZp26qvBG6oam9AgMCBQyNmAz8qOyGztv5nMAPODasA5besUa0K9MnPuTaPhrOTAm3Xnq5/4tL7BJ46yZK0fePUbzGdbi+6gNMHhR6Zv37oIifbe88mLhs9dVP+9WTmuGh62Y4KNXqzaFLFD6y2yFFw7xeo0Z4gCvnaPDPPFxtAwN1Ry/Kkgo/DaLZ12vSQWd+M2G2viTWGkgkZX0M1SXoqANHdxmyls2CZNPPWFuKdF498RSkVcnCg+3e+C7zxwGhJAsJUdxD7t1kFfuVeGaxxAnccitwmc55PN40ntmk2d66N/mvSmI3SVSpHuJwdgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABqfVFxksVo7gioRfc9KXiM8DXDFFshqzRNgGLqlAAABmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNKqKRaV9IH6wd/fMARQmrWR8iJljtdbcT9k8cmDSLuLIlZ8ePGqW8veeycktwNZEXh2S88U0Ocb1dDzqE4/804vQQHAwMIAQQEAAAACgcJBQILAAYHEQ/I6kegoAEAABgQqGoAAAAACgYJBQILBgQJEBgQqGoAAAAACgUJBQILBgkRGBCoagAAAAA=",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "create_deposit_snapshot"
+      },
+      {
+        "program": "rbac",
+        "name": "add_to_deposit_snapshot"
+      },
+      {
+        "program": "rbac",
+        "name": "seal_deposit_snapshot"
+      }
+    ]
+  },
+  {
+    "signature": "87mh3GdWdjKi7Ey6HbiovBP2Z9vM5ZuQSVo13LgUYFKn3dZRya4nqa64uxhHFhD1kwnheRQqSckSDPva4Y9DGuk",
+    "slot": 496685903,
+    "transaction": "AgYjH5LnNEh7Am36y1UWx0vClAFh1r8Zf21Xiq4lhpPgl6gzHF9Kof1QsVT9l0RwHUjzpuN0BfOKLMO6GIf+GA/e9BkcUsRnDZOXYlRmmRbRGBBw1T8mx9IfDIh6C1qZz4M0FQY/0d0wq7X3Ira8Fm+2iHZlJBWM2nKN0nFIvzMFAgEBBEXZkAyBxtWrUkCEoIqhP+dYcjAJHGjOUlOG0CJmMAddKeWbvQPT2ZJSkwJ/I3mBYvEUc68lxeyfP9mYDYPEK9RmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNK/JAOUjdgXuel4ZJbVd8f8LlMkka90tjQNC2ZjgLdq90DAwICASICH6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICIKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICIaCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stsh",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      }
+    ]
+  },
+  {
+    "signature": "xYb4cZJKEqQzomXCy1ynDx5XA9PyV2pjda8kGLDbfKiYmHX6GwkmqZJFUeZZvXrVMAVLX7pYdRBfxDKHWwCMht6",
+    "slot": 496685893,
+    "transaction": "Ai/mSa5D0SpeFsv+nxbXO2fYrYDlo0m1vGWpD1nLV6hHbRFRep8p2aiXwEMOJ1lppSuVCdaVsQEYRD7gmGJLtwMHd+WRbybcMV+VRVKz7NM+XAVcmuKzD6hsFrRlQViYPBNTpeqAQOv2w9B8ALGmKmsWQKIVpQ+DEogcybaroJsDAgEBBEXZkAyBxtWrUkCEoIqhP+dYcjAJHGjOUlOG0CJmMAddKeWbvQPT2ZJSkwJ/I3mBYvEUc68lxeyfP9mYDYPEK9RmmVVOZct44EZwoCZuxkFFmJ9NbHuNij7nLyHhdkM9xXJva+6j19sRBvDHIKmIoLTr689CvkTAQzcJAYXK9vNK+SsonAIvruo5TKAK5dTQyuNN/ev5Pak6OScTFeVcqbQIAwICASICDaCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICDqCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICD6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICEKCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICEaCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICEqCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICE6CIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stshAwICASICFaCIn23vPJi4bPXVT/vVk5rhoetmOCjV6s2hSxQ+stsh",
+    "expected": [
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      },
+      {
+        "program": "rbac",
+        "name": "set_vault_ix_permission"
+      }
+    ]
+  }
+]

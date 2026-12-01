@@ -1,0 +1,6 @@
+apiVersion: v2
+name: investor-records-migrations
+description: Applies the investor records schema with Flyway, as a Job that runs before each install or upgrade.
+type: application
+version: 0.1.0
+appVersion: "1"

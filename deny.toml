@@ -1,0 +1,39 @@
+# cargo-deny configuration for the RustSec advisory check in .ci/Jenkinsfile and
+# .ci/JenkinsfileSnyk. Only the `advisories` check is used.
+#
+# Every vulnerability advisory against a locked crate fails the check unless it is ignored here.
+# An exception needs a reason a reviewer can verify, and, where the fix depends on someone else,
+# what has to happen before it can be removed. Each `ignore` reason ends with
+# "review by YYYY-MM-DD", which .ci/check-advisory-ignores.sh fails on once it passes.
+
+[graph]
+# Only reached through chainlink-data-streams-sdk 1.2.2 (reqwest 0.11), whose TLS stack has no
+# patched releases. Excluded by version so their advisories stay checked on the rustls 0.23 stack.
+exclude = [
+    "rustls@0.21.12",
+    "rustls-webpki@0.101.7",
+    "webpki-roots@0.25.4",
+    "h2@0.3.27",
+]
+
+[advisories]
+# Unmaintained notices fail the check only for direct dependencies of workspace crates. Transitive
+# ones mostly come from the Solana SDK, and nothing in this repository can replace them.
+unmaintained = "workspace"
+# An ignore that no longer matches any locked crate fails the check, so it has to be removed in
+# the change that made it unnecessary.
+unused-ignored-advisory = "deny"
+# If necessary a yanked version can be accepted with a `{ crate = "name@version", reason = "..." }` ignore.
+yanked = "deny"
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = """\
+        Marvin attack needs RSA private-key operations; openidconnect only verifies Entra's RS256 \
+        signatures and curator-backend uses a client secret; review by 2027-01-26""" },
+    { id = "RUSTSEC-2025-0141", reason = """\
+        bincode 1 is the Solana wire format; only replaceable together with the Solana SDK and \
+        Anchor; review by 2027-01-26""" },
+    { id = "RUSTSEC-2026-0620", reason = """\
+        curve25519-dalek 4.1.3 enables the affected AVX-512 backend only on a nightly compiler, \
+        and the workspace builds on stable; the Solana SDK and ed25519-dalek 2 require 4.x, which \
+        has no fixed release; review by 2027-01-30""" },
+]

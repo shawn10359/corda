@@ -1,0 +1,34 @@
+{{- $vaultProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-program" "override" .Values.indexer.vaultProgramId) -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "indexer-ingest.fullname" . }}-config
+  labels:
+    {{- include "indexer-ingest.labels" . | nindent 4 }}
+data:
+  indexer.conf: |
+    include classpath("application")
+
+    indexer {
+      mode = "INGEST"
+   
+      rpcUrl = ${?SOLANA_RPC_URL}
+      websocketUrl = ${?SOLANA_WEBSOCKET_URL}
+      vaultProgramId = "{{ required "no vault-program in the protocol-deploy-addresses ConfigMap — set indexer.vaultProgramId to override" $vaultProgramId }}"
+
+      ingest {
+        slotPollIntervalMs = {{ .Values.indexer.ingest.slotPollIntervalMs }}
+        slotCompletionLagMs = {{ .Values.indexer.ingest.slotCompletionLagMs }}
+        backfillBatchSizeSlots = {{ .Values.indexer.ingest.backfillBatchSizeSlots }}
+      }
+
+      derive {
+        derivePollIntervalMs = {{ .Values.indexer.derive.derivePollIntervalMs }}
+      }
+
+      database {
+        jdbcUrl = "jdbc:postgresql://{{ required "database.host must be set" .Values.database.host }}:5432/corda_indexer{{ with .Values.database.sslmode }}?sslmode={{ . }}{{ end }}"
+        user = "{{ required "database.user must be set" .Values.database.user }}"
+      }
+    }

@@ -1,0 +1,32 @@
+[package]
+name = "rbac"
+version = "0.1.0"
+description = "RBAC for the Vault"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "rbac"
+
+[features]
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "vault/idl-build"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+anchor-spl = { workspace = true, features = ["token", "token_2022"] }
+bytemuck = { workspace = true }
+program-macros = { path = "../../packages/program-macros" }
+oracle_wrapper = { path = "../oracle_wrapper" }
+vault = { path = "../vault", features = ["cpi"] }
+vault-core = { path = "../../packages/vault-core" }

@@ -1,0 +1,34 @@
+# Two replicas for HA. The service is stateless, so either pod serves any request.
+# The anti-affinity asks the scheduler to put the two pods in different availability
+# zones; the user pool has nodes in uksouth-1, -2 and -3. It is "preferred" rather
+# than "required", so a zone with no room doesn't leave a pod Pending and fail the
+# deploy's helm --wait; the pod lands in a zone that has room instead. The labels
+# are the chart's selector labels: the chart name and the release name that
+# deployment/deploy-*.sh installs it under.
+replicaCount: 2
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: topology.kubernetes.io/zone
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: investor-gateway
+              app.kubernetes.io/instance: investor-gateway
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+gateway:
+  hypernative:
+    clientId: "Qd559O4TSeaNCMUkd4wT"
+    screenerPolicyId: "5492bdb2-cd38-480a-95ce-6665651e7a3c"
+
+# In line with the preprod load test (PROT-3928), where indexer-query was OOMKilled at 512Mi
+# and held ~1.2Gi at 500 users. The heap is a share of this limit (MaxRAMPercentage), so the
+# limit also sets the heap size. Requests stay at the chart defaults.
+resources:
+  limits:
+    memory: 4Gi

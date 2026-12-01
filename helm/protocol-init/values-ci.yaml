@@ -1,0 +1,123 @@
+# Smoke test: both phases finish in seconds against a validator in the same
+# namespace, and that K8s cluster is CPU-tight enough that a larger request would push
+# other pods out.
+
+solana:
+  cluster: localnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+job:
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 600
+
+initialize:
+  # The keypair in deployment/test-principals, so a second vault on these program ids can
+  # be created by anyone who needs one. A mainnet deployment names an address of its own.
+  initAuthority: "AokSwM7z3koatviZ1AxRU8mGT95WE25AqvUz4gnhQ9K3"
+  # A test principal, and a different address from the funder and the deploy authority,
+  # so the rotation is shown to move the authority somewhere.
+  upgradeAuthority: "EsDPSVasEFARzybzvxiS8SrgdNDjZrDG4ZDYZ2Q5PJEF"
+  # The wallet deployment/test-stack.sh pays for the deploy from; unspent SOL returns to it.
+  # A test principal, so this file can name it.
+  sweepDestination: "37QpKsSQponzRz77A4pLNFSB1siUc1NrMoiqRqPVquXU"
+  vault:
+    # The throwaway mint deployment/test-stack.sh creates, from the keypair in
+    # deployment/test-principals. Both name it, and create_stablecoin_mint fails if they disagree.
+    stablecoinMint: "UrQ4fWgiSWhuFgvKRyrhBYoTR58ndMnV72zjxgLVZ7U"
+
+    initialConfig:
+      # Soft-launch fees (PROT-3226): mint free, 40 bps on redemption.
+      entryFeeBps: 0
+      exitFeeBps: 40
+      priceToleranceBps: 100
+      # 1000 USDC. Atomic units, so 6 decimals.
+      minInvestment: 1000000000
+      # The two parties outside the deployment. Keypairs in deployment/test-principals, so anyone
+      # who needs to move what collects in their token accounts can; a mainnet deployment names
+      # addresses of its own here instead.
+      feeRecipientOwner: "2fFVWof7Venf3F9CTaM32kRxLpKb8npU7wNzUzSRpmCz"
+      offrampDestinationOwner: "643TNoBZTMQqXAuXKiX4vgMYeERJpsUugQXexiZ2LsSS"
+
+      # The test oracles, whose price an admin sets directly.
+      vtokenOracle:
+        mode: local
+        # About 64 days, after which deposits and redemptions fail on a stale price until the
+        # wrapper admin posts a fresh one.
+        stalenessThresholdSeconds: 5529600
+      stablecoinOracle:
+        mode: local
+        # About 64 days, after which deposits and redemptions fail on a stale price until the
+        # wrapper admin posts a fresh one.
+        stalenessThresholdSeconds: 5529600
+
+  custodiedSigners:
+    # The wallet rbac grants most proxied instructions to, standing in for the DFNS wallets a
+    # real environment names. The keypair is deployment/test-principals/curator.json, so the
+    # curator UI can drive the vault from a browser wallet and local-settlement.sh can sign the
+    # same operations headlessly.
+    pause:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    resume:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    update_vault_config:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    create_deposit_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    add_to_deposit_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    seal_deposit_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    set_deposit_snapshot_totals:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    reject_investment:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    settle_investment:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    settle_from_deposit_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    finalize_deposit_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    discard_deposit_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    create_redemption_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    add_to_redemption_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    seal_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    set_redemption_snapshot_totals:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    settle_redemption:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    cancel_redemption_proposal:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    settle_from_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    finalize_redemption_snapshot:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    freeze_vtoken_account:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    thaw_vtoken_account:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    transfer_to_tokenizer:
+      address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+    # A wallet of its own, as the real environments give it: verify-deploy.sh engages the stop
+    # by signing with deployment/test-principals/guardian.json.
+    engage_emergency_stop:
+      address: "5pMdTacocBfUNZnhwWGzVGrbgo8vRoYjcwrQ9ky5BZ4R"
+
+  # Lifting the stop goes through a multisig, as it does in preprod. The smoke test creates the
+  # 1-of-1 multisig before the deploy and plays every role in it with
+  # deployment/test-principals/operator.json; squad-create-key.json fixes its address.
+  squadsSigners:
+    lift_emergency_stop:
+      multisig: "6uqoQgAjV6Kq8o7fDVkrpWCnvpv3kuVfCcdYeT5rZtGj"

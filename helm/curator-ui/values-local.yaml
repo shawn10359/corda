@@ -1,0 +1,9 @@
+# Local dev cluster (Docker Desktop): image built + loaded locally (bare name, no
+# pull secret). No ingress controller runs locally (and a stale nginx admission
+# webhook would fail the release), so disable the ingress.
+#
+# Selected by deploy-curator-ui.sh for `--environment local`.
+image:
+  repository: curator-ui
+ingress:
+  enabled: false

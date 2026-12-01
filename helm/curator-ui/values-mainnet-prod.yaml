@@ -1,0 +1,18 @@
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.corda.xyz
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - hosts:
+        - admin.corda.xyz
+      secretName: admin-corda-xyz-tls
+
+# Headroom against a memory leak, in line with the preprod load test (PROT-3928). Requests
+# stay at the chart defaults, so this changes no scheduling, only when a pod is OOMKilled.
+resources:
+  limits:
+    memory: 8Gi

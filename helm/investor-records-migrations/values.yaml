@@ -1,0 +1,45 @@
+image:
+  repository: flyway/flyway
+  # Set at deploy time from flyway in services/gradle/libs.versions.toml, the version the
+  # indexer migrates with.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Creates the database and roles before Flyway runs.
+bootstrap:
+  image:
+    repository: postgres
+    # Set at deploy time from postgres-image in services/gradle/libs.versions.toml.
+    tag: ""
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
+imagePullSecrets: []
+
+activeDeadlineSeconds: 300
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+database:
+  # Set per environment in values-<environment>.yaml.
+  host: ""
+  port: 5432
+  name: investor_records
+  # Connected to first, to create the database.
+  maintenanceDatabase: postgres
+  sslmode: ""
+  # The server's admin account, which the indexer's database shares; the services log in as it
+  # too (PROT-3996 tracks per-role logins).
+  user: ""
+  passwordSecretName: indexer-database
+  passwordSecretKey: password

@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "test-postgres.fullname" . }}
+  labels:
+    {{- include "test-postgres.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    # Two instances over one data directory would corrupt it.
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "test-postgres.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "test-postgres.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The database goes when the namespace does, so it skips the durability guarantees a
+          # real deployment needs. fsync/full_page_writes protect against a crash losing data;
+          # synchronous_commit trades commit latency for a durability guarantee. None of that
+          # matters here, and skipping it removes most of Postgres's per-write disk-sync overhead.
+          args:
+            - postgres
+            - -c
+            - fsync=off
+            - -c
+            - synchronous_commit=off
+            - -c
+            - full_page_writes=off
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.database.user | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.database.name | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.passwordSecretName }}
+                  key: password
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          # Over TCP because the image's first-boot initialization runs a server that listens on
+          # the unix socket alone, which pg_isready would otherwise report as ready.
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -U
+                - {{ .Values.database.user | quote }}
+                - -d
+                - {{ .Values.database.name | quote }}
+            periodSeconds: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: data
+          emptyDir: {}

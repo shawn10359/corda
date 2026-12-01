@@ -1,0 +1,451 @@
+#! groovy
+
+// Snyk security scanning pipeline. What's scanned, how findings surface (build result, Slack, Snyk
+// dashboard), and how to waive a finding: docs/SNYK_SCANNING.md
+
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.BuildEnvironment
+import com.r3.build.enums.KubernetesCluster
+import groovy.transform.Field
+
+boolean isPrimaryBranch = env.BRANCH_IS_PRIMARY == 'true'
+
+KubernetesAgent k8s = new KubernetesAgent(
+        BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+        KubernetesCluster.JenkinsAgents,
+        1,
+        'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+.withDocker(1)
+
+String snykToken = "r3-solana-snyk-api-token-secret"
+
+// npm roots scanned by the 'Snyk Scan - npm' stage; '' is the repository root.
+List<String> npmRoots = ['', 'apps/corda-rr', 'apps/curator-ui']
+
+// Images scanned by the 'Snyk Scan - Container' stage, published by .ci/Jenkinsfile's
+// 'Build Images & Checks' stage, with the arguments their scan adds. The service images (services/)
+// are built by Gradle's Jib plugin and have no Dockerfile. Their jars are left to the
+// 'Snyk Scan - Gradle' stage, so they aren't counted twice.
+Map<String, String> containerImages = [
+        'chainlink-watcher': '--file=apps/chainlink-watcher/Dockerfile',
+        'investor-backend' : '--file=apps/investor-backend/Dockerfile',
+        'protocol-tools'   : '--file=tools/Dockerfile',
+        'curator-backend'  : '--file=apps/curator-ui/backend/Dockerfile',
+        'corda-rr'         : '--file=apps/corda-rr/Dockerfile',
+        'curator-ui'       : '--file=apps/curator-ui/Dockerfile',
+        'test-validator'   : '--file=.ci/docker/test-validator/Dockerfile',
+        'indexer'          : '--exclude-app-vulns',
+        'investor-gateway' : '--exclude-app-vulns',
+]
+
+@Field String deploymentDockerRegistry = 'protocol-deployment-devnet.software.r3.com'
+@Field String artifactoryRepoKey = 'protocol-deployment-devnet'
+
+// Findings at or above this severity mark the build and trigger the Slack alert.
+@Field String severityThreshold = 'high'
+
+// Channel to post Snyk alerts to.
+@Field String slackChannel = '#r3-labs-eng-snyk-alerts'
+
+// 'UNSTABLE' (yellow) or 'FAILURE' (red) when a scan finds issues or errors out. Neither stops the
+// other stages from running.
+@Field String resultOnFindings = 'UNSTABLE'
+
+// Scan name -> distinct high/critical issues found, and scans that errored. Plain collections are
+// safe across the parallel stages: Pipeline runs script code on a single thread.
+@Field Map<String, Integer> highCriticalFindings = [:]
+@Field List<String> scanErrors = []
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            podRetention always()
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            showRawYaml true
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    environment {
+        ARTIFACTORY_CREDENTIALS = credentials('artifactory-credentials')
+        CORDA_ARTIFACTORY_USERNAME = "${env.ARTIFACTORY_CREDENTIALS_USR}"
+        CORDA_ARTIFACTORY_PASSWORD = "${env.ARTIFACTORY_CREDENTIALS_PSW}"
+        GRADLE_USER_HOME = "/host_tmp/gradle"
+        SNYK_API_TOKEN = credentials("${snykToken}")
+        SNYK_POLICY_PATH = "${env.WORKSPACE}/.snyk"
+    }
+
+    options {
+        buildDiscarder(logRotator(daysToKeepStr: '14', artifactDaysToKeepStr: '14'))
+        timestamps()
+        // A push would start a scan alongside the CI build it triggers, so the container stage
+        // would scan the previous build's images. The primary branch scans after that build
+        // succeeds instead (the upstream trigger below).
+        overrideIndexTriggers(false)
+    }
+
+    triggers {
+        cron(isPrimaryBranch ? 'H 0 * * 1-5' : '')
+        upstream(upstreamProjects: isPrimaryBranch ? 'Solana/corda-protocol-mvp/main' : '',
+                threshold: hudson.model.Result.SUCCESS)
+    }
+
+    stages {
+        stage('Install Snyk CLI') {
+            steps {
+                sh '''
+                    mkdir -p "$WORKSPACE/.snyk-bin"
+                    curl -sSL -o "$WORKSPACE/.snyk-bin/snyk-linux" https://static.snyk.io/cli/latest/snyk-linux
+                    chmod +x "$WORKSPACE/.snyk-bin/snyk-linux"
+                    ln -sf "$WORKSPACE/.snyk-bin/snyk-linux" "$WORKSPACE/.snyk-bin/snyk"
+                    npm install --prefix "$WORKSPACE/.snyk-npm" snyk-to-html
+                    ln -sf "$WORKSPACE/.snyk-npm/node_modules/.bin/snyk-to-html" "$WORKSPACE/.snyk-bin/snyk-to-html-linux"
+                    ln -sf "$WORKSPACE/.snyk-npm/node_modules/.bin/snyk-to-html" "$WORKSPACE/.snyk-bin/snyk-to-html"
+                    "$WORKSPACE/.snyk-bin/snyk-linux" version
+                '''
+            }
+        }
+        stage('Snyk Scans') {
+            parallel {
+                stage('Cargo Advisories') {
+                    steps {
+                        // Unlike the Snyk stages, this fails the build. See docs/SNYK_SCANNING.md.
+                        sh './.ci/check-advisory-ignores.sh'
+                        withEnv(["PATH+CARGO=/usr/local/cargo/bin"]) {
+                            sh 'cargo deny --locked check advisories'
+                        }
+                    }
+                }
+                stage('Snyk Scan - Gradle') {
+                    steps {
+                        dir('services') {
+                            script {
+                                withSnykEnv {
+                                    // Only the shipped runtime classpath: build-time tooling, compile-only
+                                    // and test deps never reach a deployed artifact.
+                                    scanWithLibrary('Gradle (services)',
+                                            "--policy-path=${env.SNYK_POLICY_PATH} --all-sub-projects --configuration-matching='^runtimeClasspath\$' --severity-threshold=${severityThreshold} --target-reference='${env.BRANCH_NAME}'",
+                                            'services', isPrimaryBranch)
+                                }
+                            }
+                        }
+                    }
+                }
+                stage('Snyk Scan - npm') {
+                    steps {
+                        script {
+                            withSnykEnv {
+                                npmRoots.each { root ->
+                                    String scan = "npm (${root ?: 'root'})"
+                                    try {
+                                        dir(root ?: '.') {
+                                            sh 'npm ci --no-audit'
+                                        }
+                                    } catch (err) {
+                                        recordScanError(scan, 'npm ci failed')
+                                        return
+                                    }
+                                    String manifest = root ? "${root}/package.json" : 'package.json'
+                                    scanWithLibrary(scan,
+                                            "--file=${manifest} --policy-path=${env.SNYK_POLICY_PATH} --severity-threshold=${severityThreshold} --target-reference='${env.BRANCH_NAME}'",
+                                            root ?: 'root', isPrimaryBranch)
+                                }
+                            }
+                        }
+                    }
+                }
+                stage('Snyk Scan - Container') {
+                    steps {
+                        script {
+                            withSnykEnv {
+                                sh "./scripts/docker-login.sh ${deploymentDockerRegistry}"
+                                containerImages.each { name, imageArgs ->
+                                    try {
+                                        scanImage(name, imageArgs, isPrimaryBranch)
+                                    } catch (err) {
+                                        recordScanError("Container (${name})", 'pull or scan errored')
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Only the primary branch alerts Slack.
+    post {
+        always {
+            script {
+                // Scan errors alone leave the build unstable, not failed, so the failure block below
+                // doesn't cover them.
+                if (isPrimaryBranch && (!highCriticalFindings.isEmpty() || !scanErrors.isEmpty())) {
+                    sendSlackAlert()
+                }
+            }
+            step([$class: 'ClaimPublisher'])
+        }
+        failure {
+            // A red build means a stage failed outright (e.g. Cargo Advisories), which the findings
+            // alert above doesn't cover.
+            script {
+                if (isPrimaryBranch) {
+                    sendFailureAlert()
+                }
+            }
+        }
+    }
+}
+
+void withSnykEnv(Closure body) {
+    withEnv(["SNYK_TOKEN=${env.SNYK_API_TOKEN}", "PATH+SNYKBIN=${env.WORKSPACE}/.snyk-bin"]) {
+        body()
+    }
+}
+
+// Flags the stage and build without aborting, so the remaining stages and post block still run.
+void flagStage(String message) {
+    if (resultOnFindings == 'UNSTABLE') {
+        unstable(message)
+    } else {
+        catchError(buildResult: resultOnFindings, stageResult: resultOnFindings) {
+            error(message)
+        }
+    }
+}
+
+void recordFindings(String scan, int count) {
+    if (count > 0) {
+        highCriticalFindings[scan] = count
+        flagStage("${scan}: ${count} high/critical issue(s) found")
+    }
+}
+
+void recordScanError(String scan, String detail) {
+    scanErrors << "${scan}: ${detail}".toString()
+    flagStage("${scan}: ${detail} - results may be incomplete")
+}
+
+// Snyk exit codes: 0 clean, 1 issues found, 2+ the scan itself failed.
+boolean scanErrored(String scan, int exitCode) {
+    if (exitCode > 1) {
+        recordScanError(scan, "exited ${exitCode}")
+    }
+    return exitCode > 1
+}
+
+// Distinct high/critical issues in a Snyk JSON report. A container report holds the OS packages at
+// the top level and each application found in the image (npm trees, Go binaries) under
+// `.applications`.
+int countHighCritical(String report) {
+    String filter = '[(if type == "array" then . else [.] end)[] | ., (.applications // [])[] | (.vulnerabilities // [])[] | select(.severity == "high" or .severity == "critical") | .id] | unique | length'
+    return sh(returnStdout: true, script: "jq '${filter}' '${report}'").trim().toInteger()
+}
+
+// `errored` means the scan itself already failed and was recorded, so a missing or unreadable
+// report isn't reported twice. A report that exists is still counted, since a monitor that fails
+// after the test leaves complete test results behind.
+void recordReport(String scan, String report, boolean errored) {
+    if (!fileExists(report)) {
+        if (!errored) {
+            recordScanError(scan, 'no report was produced')
+        }
+        return
+    }
+    int count
+    try {
+        count = countHighCritical(report)
+    } catch (err) {
+        if (!errored) {
+            recordScanError(scan, 'report could not be read')
+        }
+        return
+    }
+    recordFindings(scan, count)
+}
+
+void archiveReport(String report, String html) {
+    if (fileExists(report)) {
+        sh "snyk-to-html-linux -i ${report} -o ${html}"
+        archiveArtifacts allowEmptyArchive: true, artifacts: "${html}, ${report}"
+    }
+}
+
+// Gradle and npm go through the shared-library step, which monitors on the primary branch but
+// swallows "issues found", so findings are read back from the snyk_report.json it leaves behind.
+void scanWithLibrary(String scan, String args, String moduleName, boolean monitor) {
+    sh 'rm -f snyk_report.json'
+    boolean errored = false
+    try {
+        snykSecurityScan(env.SNYK_API_TOKEN, args, false, monitor, false, moduleName)
+    } catch (err) {
+        errored = true
+        recordScanError(scan, 'scan or monitor errored')
+    }
+    recordReport(scan, 'snyk_report.json', errored)
+}
+
+void scanImage(String name, String imageArgs, boolean monitor) {
+    String scan = "Container (${name})"
+    // Every build publishes a unique tag, so ask Artifactory (AQL) for the most recent one. Tags
+    // follow BUILD_VERSION in .ci/Jenkinsfile: 0.1.<build>-<sha> on the primary branch and
+    // <branch>-<build>-<sha> elsewhere (PR-720-3-c686761), so a PR run scans its own images.
+    String tagPrefix = env.BRANCH_IS_PRIMARY == 'true'
+            ? '0.1.'
+            : "${env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9_.-]', '-')}-"
+    String aql = "items.find({\"repo\":\"${artifactoryRepoKey}\",\"path\":{\"\$match\":\"${name}/${tagPrefix}*\"},\"name\":\"manifest.json\"}).sort({\"\$desc\":[\"created\"]}).limit(1)"
+    String tag = sh(
+            script: "curl -sS -u \"\${CORDA_ARTIFACTORY_USERNAME}:\${CORDA_ARTIFACTORY_PASSWORD}\" -X POST 'https://software.r3.com/artifactory/api/search/aql' -H 'Content-Type: text/plain' -d '${aql}' | jq -r '.results[0].path // empty | split(\"/\") | .[-1] // empty'",
+            returnStdout: true).trim()
+    if (!tag) {
+        echo "No published ${tagPrefix}* tag found for ${name} in Artifactory (repo=${artifactoryRepoKey}) - skipping"
+        return
+    }
+    String image = "${deploymentDockerRegistry}/${name}:${tag}"
+    echo "Scanning ${image} (most recently published tag)"
+    sh "docker pull ${image}"
+
+    String report = "${name}-container-report.json"
+    sh "rm -f ${report}"
+    int exitCode = sh(script: "snyk-linux container test ${image} ${imageArgs} --policy-path=${env.SNYK_POLICY_PATH} --severity-threshold=${severityThreshold} --json-file-output=${report}", returnStatus: true)
+    boolean errored = scanErrored(scan, exitCode)
+    archiveReport(report, "${name}-container-report.html")
+    recordReport(scan, report, errored)
+
+    if (monitor) {
+        // A fixed project name keeps one dashboard project per image, not one per tag.
+        int monitorExit = sh(script: "snyk-linux container monitor ${image} ${imageArgs} --policy-path=${env.SNYK_POLICY_PATH} --project-name=${name} --project-tags=Repo=corda-protocol-mvp", returnStatus: true)
+        if (monitorExit != 0) {
+            recordScanError(scan, "monitor exited ${monitorExit}")
+        }
+    }
+    checkNodeRuntime(name, image)
+    checkJavaRuntime(name, image)
+}
+
+// Snyk detects the node binary, but its database can trail Node's security releases by weeks and
+// sometimes rates a CVE lower than Node does. So for any image that has a node binary, also check
+// its version against the high/critical CVEs in the nodejs/security-wg database (filter:
+// .ci/node-vulns.jq), which Node updates with each security release, and its major against
+// nodejs/Release's end-of-life dates, since an end-of-life major gets no fix and so never matches a
+// "fixed in" CVE. The image is probed rather than its Dockerfile parsed, since the base
+// image can be an ARG or pinned by digest. Distroless Node keeps node at /nodejs/bin/node, off the
+// PATH.
+void checkNodeRuntime(String name, String image) {
+    String version = sh(script: "for node in node /nodejs/bin/node; do docker run --rm --entrypoint \$node ${image} --version 2>/dev/null && break; done || true", returnStdout: true).trim()
+    if (!version) {
+        echo "Node runtime check (${name}): no node binary in the image, skipped"
+        return
+    }
+    // The version is interpolated into a shell command below, so accept only a plain version.
+    if (!(version ==~ /v\d+\.\d+\.\d+/)) {
+        recordScanError("Node runtime (${name})", "unexpected 'node --version' output")
+        return
+    }
+    sh 'curl -fsS -o node-vulns.json https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json'
+    List<String> cves = sh(script: "jq -r --arg cur '${version}' -f .ci/node-vulns.jq node-vulns.json", returnStdout: true).trim().readLines().findAll { it }
+    echo "Node runtime check (${name}): ${version}, ${cves.size()} high/critical CVE(s) fixed in a newer release"
+    if (!cves.isEmpty()) {
+        echo cves.join('\n')
+        recordFindings("Node runtime (${name})", cves.size())
+    }
+
+    String major = version.substring(1, version.indexOf('.'))
+    sh 'curl -fsS -o node-schedule.json https://raw.githubusercontent.com/nodejs/Release/main/schedule.json'
+    String endOfLife = sh(script: "jq -r --arg m 'v${major}' '.[\$m].end // empty' node-schedule.json", returnStdout: true).trim()
+    String today = sh(script: 'date -u +%Y-%m-%d', returnStdout: true).trim()
+    if (endOfLife && endOfLife < today) {
+        echo "Node ${major} in ${name} reached end-of-life on ${endOfLife} and no longer receives security fixes"
+        recordFindings("Node end-of-life (${name})", 1)
+    }
+}
+
+// Snyk reports the CVEs of a Temurin JRE, but a Java major past end-of-life gets no fixes and no
+// new CVEs recorded against it, so it scans clean. For any image with a Temurin JRE, flag a major
+// that Adoptium no longer supports, meaning one that is neither an LTS release nor the newest
+// feature release. The JVM reports its own version, since distroless images have no shell tools.
+void checkJavaRuntime(String name, String image) {
+    String line = sh(script: "docker run --rm --entrypoint /opt/java/openjdk/bin/java ${image} -XshowSettings:properties -version 2>&1 | grep -m1 'java.specification.version' || true", returnStdout: true).trim()
+    if (!line) {
+        echo "Java runtime check (${name}): no Temurin JRE in the image, skipped"
+        return
+    }
+    // "java.specification.version = 27", or "= 1.8" for Java 8.
+    String version = line.tokenize('=')[-1].trim()
+    // The major is interpolated into a shell command below, so accept only a plain version.
+    if (!(version ==~ /\d+(\.\d+)?/)) {
+        recordScanError("Java runtime (${name})", "unexpected java.specification.version")
+        return
+    }
+    List<String> parts = version.tokenize('.')
+    String major = parts[0] == '1' && parts.size() > 1 ? parts[1] : parts[0]
+    echo "Java runtime check (${name}): ${major}"
+
+    sh 'curl -fsS -o java-releases.json https://api.adoptium.net/v3/info/available_releases'
+    String supported = sh(script: "jq --argjson m ${major} '(.available_lts_releases | index(\$m)) != null or .most_recent_feature_release == \$m' java-releases.json", returnStdout: true).trim()
+    if (supported != 'true') {
+        echo "Java ${major} in ${name} is past end-of-life and no longer receives security fixes"
+        recordFindings("Java end-of-life (${name})", 1)
+    }
+}
+
+void sendSlackAlert() {
+    boolean hasFindings = !highCriticalFindings.isEmpty()
+    String headline = hasFindings
+            ? "SNYK: ${highCriticalFindings.values().sum()} high/critical issue(s) found"
+            : 'SNYK: scans errored, results incomplete'
+    String breakdown = hasFindings ? formatFindings(highCriticalFindings) + '\n' : ''
+    String errors = scanErrors.isEmpty() ? '' : "Scans that errored (results incomplete):\n" + scanErrors.collect { "- ${it}" }.join('\n') + '\n'
+    postSlack(hasFindings ? 'danger' : 'warning',
+            "*${headline}*\n" +
+                    "*Job:* ${env.JOB_NAME.replace('%2F', '/')} (#${env.BUILD_NUMBER})\n" +
+                    "${breakdown}${errors}" +
+                    "*Build:* ${env.RUN_DISPLAY_URL}\n" +
+                    "*Snyk dashboard:* https://app.snyk.io/")
+}
+
+void sendFailureAlert() {
+    postSlack('danger', "*SNYK pipeline FAILED*\n" +
+            "*Job:* ${env.JOB_NAME.replace('%2F', '/')} (#${env.BUILD_NUMBER})\n" +
+            "A stage failed outright (for example Cargo Advisories); see the build to find which.\n" +
+            "*Build:* ${env.RUN_DISPLAY_URL}")
+}
+
+void postSlack(String color, String message) {
+    try {
+        slackSend(channel: slackChannel, color: color, message: message)
+    } catch (err) {
+        // A Slack problem must not change the build result.
+        echo "Could not send the Slack alert to ${slackChannel}: ${err}"
+    }
+}
+
+// One line per ecosystem ("Container (corda-rr)" and "Container (curator-ui)" fold into
+// "Container"), with the per-item counts inline, largest first.
+@NonCPS
+String formatFindings(Map<String, Integer> findings) {
+    Map<String, Map<String, Integer>> groups = [:]
+    findings.each { scan, count ->
+        int paren = scan.indexOf(' (')
+        String group = paren < 0 ? scan : scan.substring(0, paren)
+        String item = paren < 0 ? '' : scan.substring(paren + 2, scan.length() - 1)
+        if (!groups.containsKey(group)) {
+            groups[group] = [:]
+        }
+        groups[group][item] = count
+    }
+    return groups.keySet().sort().collect { group ->
+        Map<String, Integer> items = groups[group]
+        String detail = items.containsKey('') ? '' : ' (' + items.entrySet().sort { a, b -> b.value <=> a.value ?: a.key <=> b.key }.collect { "${it.key} ${it.value}" }.join(', ') + ')'
+        "- ${group}: ${items.values().sum()}${detail}"
+    }.join('\n')
+}

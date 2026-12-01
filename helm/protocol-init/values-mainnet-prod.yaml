@@ -1,0 +1,93 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+initialize:
+  # The production parent vault init authority squad's vault PDA.
+  initAuthority: "8BDFyTtvTYjUfwdSt4qcjaygnixnEddvcgfqtkuyqUqb"
+  # The production parent upgrade authority squad's vault PDA.
+  upgradeAuthority: "4x8NUPYmVhBPFys6cq64ZQi12Z7SSyc7yUZUsKbHFvj1"
+  # The treasury wallet (located in preprod DFNS).
+  sweepDestination: "EnHm8efNMSuHcakJenKMgb3tsvzjhSEg8Z8w4Njqeh3u"
+
+  vault:
+    # Circle's USDC on mainnet.
+    stablecoinMint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+
+    # Must match the name and symbol corda-rr serves at vtokenUri, which default to
+    # apps/corda-rr/app/content/epic-token-metadata.json. Existing mints are not updated.
+    vtokenName: "Corda Equity Premium Income"
+    vtokenSymbol: "EPIC"
+    vtokenUri: "https://app.corda.xyz/metadata/epic.json"
+
+    initialConfig:
+      entryFeeBps: 0
+      exitFeeBps: 40
+      # 10% price tolerance
+      priceToleranceBps: 1000
+      # 1000 USDC. Atomic units, so 6 decimals.
+      minInvestment: 1000000000
+      feeRecipientOwner: "8fio3k7tJBp8mf5EENyLkshoFUk1M6dC3XUSfbk6g3jY"
+      # Temporary DFNS wallet until we move to OpenPayd
+      offrampDestinationOwner: "FNAU4zM4fnighdBsjWFU48PCDo5XgvP9FnYV7QiaH1Bn"
+
+      vtokenOracle:
+        mode: chainlinkcache
+        # 4 days - the longest gap (weekend plus bank holidays) should be 3
+        stalenessThresholdSeconds: 345600
+        # EPIC price stream.
+        feedId: "0x0009d635fba793d6a18ea5c69de09ce4a2ffe81dac5c55a004eb6849ee257c64"
+      stablecoinOracle:
+        mode: pyth
+        # About 5 minutes, should be plenty for an oracle updated every few seconds
+        stalenessThresholdSeconds: 300
+        # Pyth's USDC/USD feed.
+        feedId: "eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"
+        sourceAccount: "Dpw1EAVrSB1ibxiDQyTAW6Zip3J4Btk2x4SgApQCeFbX"
+
+  custodiedSigners:
+    # Curators1
+    transfer_to_tokenizer:
+      address: "FZa1CTvfQY1ACoNiBYyrixwkUDBs2GqDbnxTehHNDrr7"
+    discard_deposit_snapshot:
+      address: "FZa1CTvfQY1ACoNiBYyrixwkUDBs2GqDbnxTehHNDrr7"
+    # Curators2
+    settle_investment:
+      address: "5hhrAdxdrZ6kiziwDwdmXPwgc5VESqPgUdgStQBUsgeW"
+    reject_investment:
+      address: "5hhrAdxdrZ6kiziwDwdmXPwgc5VESqPgUdgStQBUsgeW"
+    create_deposit_snapshot:
+      address: "5hhrAdxdrZ6kiziwDwdmXPwgc5VESqPgUdgStQBUsgeW"
+    add_to_deposit_snapshot:
+      address: "5hhrAdxdrZ6kiziwDwdmXPwgc5VESqPgUdgStQBUsgeW"
+    seal_deposit_snapshot:
+      address: "5hhrAdxdrZ6kiziwDwdmXPwgc5VESqPgUdgStQBUsgeW"
+    # Compliance2
+    freeze_vtoken_account:
+      address: "7nTJeJBsYEN86j2NmNJ37wjGMr4en71uaKLC3LCzBHEH"
+    # Compliance3
+    thaw_vtoken_account:
+      address: "CzGjKmRcWU1opMtMoE6MZcLNWVcFBYRUzumb7e8gk95k"
+    # Guardians1
+    engage_emergency_stop:
+      address: "2cAgnvhWXtPk5wdXsxiCQYUM9Xa9WSbX9q72NyW8diYP"
+
+  squadsSigners:
+    update_vault_config:
+      # DFNS Operators Squad (Slow)
+      multisig: "DG3v7xd8WRDdPFLhiPbKUWt1GTc8BSL9TM9zzTa2DoFW"
+      vaultIndex: 0
+    pause:
+      # DFNS Operators Squad (Medium)
+      multisig: "DkrksS7Gyx5jp1fKoDn9yWZ2T5jdgp3QjswzpWE8MqUj"
+      vaultIndex: 0
+    resume:
+      # DFNS Operators Squad (Medium)
+      multisig: "DkrksS7Gyx5jp1fKoDn9yWZ2T5jdgp3QjswzpWE8MqUj"
+      vaultIndex: 0
+    lift_emergency_stop:
+      # DFNS Operators Squad (Fast)
+      multisig: "38iGC5HYjVd7MhhXXf9oqFkBNonqwMaoLLRAsgU192Ex"
+      vaultIndex: 0

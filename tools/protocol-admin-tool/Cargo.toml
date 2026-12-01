@@ -1,0 +1,21 @@
+[package]
+name = "protocol-admin-tool"
+version = "0.1.0"
+description = "Runs protocol administration operations through the governing Squads, signed through DFNS"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+clap = { workspace = true, features = ["wrap_help"] }
+dfns-client = { path = "../../packages/dfns-client" }
+program-clients = { path = "../../packages/program-clients" }
+solana-common = { path = "../../packages/solana-common", features = ["cli-config"] }
+solana-commitment-config = { workspace = true }
+solana-keypair = { workspace = true }
+solana-rpc-client = { workspace = true }
+spl-token = { workspace = true }
+squad-operation = { path = "../../packages/squad-operation" }
+squads-file = { path = "../../packages/squads-file" }

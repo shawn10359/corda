@@ -1,0 +1,6 @@
+# Each chart's dependencies are checked in beside it as symlinks into the library chart
+# they point at, so a chart renders straight from a checkout. What `helm dependency build`
+# would leave instead is a copy, which is ignored here: it shadows the symlink and goes
+# stale the moment the library chart changes.
+*/charts/*.tgz
+*/Chart.lock

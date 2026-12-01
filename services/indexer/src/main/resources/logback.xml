@@ -1,0 +1,29 @@
+<configuration>
+
+    <property name="LOG_DIR" value="${LOG_DIR:-logs}"/>
+    <property name="LOG_FILE" value="${LOG_FILE:-${LOG_DIR}/indexer.log}"/>
+
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- jOOQ tools are very chatty (SQL, binding, fetch traces) — keep at WARN -->
+    <logger name="org.jooq" level="WARN"/>
+    <logger name="org.jooq.tools" level="WARN"/>
+    <logger name="org.jooq.impl" level="WARN"/>
+
+    <!-- Flyway migration logs are useful — keep at INFO -->
+    <logger name="org.flywaydb" level="INFO"/>
+
+    <!-- Application code -->
+    <logger name="com.r3.protocol" level="INFO"/>
+    <logger name="com.corda" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+
+</configuration>
+

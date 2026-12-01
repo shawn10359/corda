@@ -1,0 +1,5 @@
+# A tiny CPU request, so this fits the shared smoke cluster and bursts onto spare CPU.
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi

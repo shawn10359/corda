@@ -1,0 +1,105 @@
+# Selected by deploy-protocol.sh for `ENVIRONMENT=devnet-demo`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+# The demo environment.
+initialize:
+  # The keypair in deployment/test-principals, so a second vault on these program ids can
+  # be created by anyone who needs one. A mainnet deployment names an address of its own.
+  initAuthority: "AokSwM7z3koatviZ1AxRU8mGT95WE25AqvUz4gnhQ9K3"
+  upgradeAuthority: "UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx"
+  # The wallet the pipeline funds the deploy from, so what it did not spend returns there.
+  sweepDestination: "UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx"
+  vault:
+    # The devnet stablecoin these deployments take deposits in.
+    stablecoinMint: "EQMKaXL8b2vyh8j7pngEgXv4JxcScJAF4TH4xR6cxgSf"
+    vtokenName: "Corda Equity Premium Income"
+    vtokenSymbol: "EPIC"
+    vtokenUri: "https://app.demo.devnet.corda.xyz/metadata/epic.json"
+
+    initialConfig:
+      # Soft-launch fees (PROT-3226): mint free, 40 bps on redemption.
+      entryFeeBps: 0
+      exitFeeBps: 40
+      priceToleranceBps: 100
+      # 1000 USDC. Atomic units, so 6 decimals.
+      minInvestment: 1000000000
+      # The two parties outside the deployment. Keypairs in deployment/test-principals, so anyone
+      # who needs to move what collects in their token accounts can; a mainnet deployment names
+      # addresses of its own here instead.
+      feeRecipientOwner: "2fFVWof7Venf3F9CTaM32kRxLpKb8npU7wNzUzSRpmCz"
+      offrampDestinationOwner: "643TNoBZTMQqXAuXKiX4vgMYeERJpsUugQXexiZ2LsSS"
+
+      vtokenOracle:
+        mode: chainlinkcache
+        # About 64 days, after which deposits and redemptions fail on a stale price until the
+        # wrapper admin posts a fresh one.
+        stalenessThresholdSeconds: 5529600
+        feedId: "0x0009169c4117d9be35d4978931808af1bd9c52c1bb672f4b1ee9efb5100732de"
+      stablecoinOracle:
+        mode: local
+        # About 64 days, after which deposits and redemptions fail on a stale price until the
+        # wrapper admin posts a fresh one.
+        stalenessThresholdSeconds: 5529600
+
+  # The DFNS wallet curators connect through the browser. Its transactions are built against a
+  # durable nonce, because an approver reviewing what they sign outlasts a recent blockhash.
+  custodiedSigners:
+    pause:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    resume:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    update_vault_config:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    create_deposit_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    add_to_deposit_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    seal_deposit_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    set_deposit_snapshot_totals:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    reject_investment:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    offset_deposit_redemption:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    settle_investment:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    settle_from_deposit_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    finalize_deposit_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    discard_deposit_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    create_redemption_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    add_to_redemption_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    seal_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    set_redemption_snapshot_totals:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    settle_redemption:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    cancel_redemption_proposal:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    settle_from_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    finalize_redemption_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    discard_redemption_snapshot:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    freeze_vtoken_account:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    thaw_vtoken_account:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    transfer_to_tokenizer:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    engage_emergency_stop:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+    lift_emergency_stop:
+      address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"

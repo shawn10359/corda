@@ -1,0 +1,32 @@
+{
+  "root": true,
+  "extends": ["eslint:recommended"],
+  "ignorePatterns": ["node_modules/", "build/", ".react-router/", ".vercel/", "src/**/*.stories.tsx", "**/*.test.ts", "**/*.test.tsx"],
+  "parser": "@typescript-eslint/parser",
+  "parserOptions": {
+    "ecmaVersion": "latest",
+    "sourceType": "module",
+    "ecmaFeatures": { "jsx": true }
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2022": true
+  },
+  "rules": {
+    "no-unused-vars": "off",
+    "no-undef": "off",
+    "no-irregular-whitespace": ["error", { "skipStrings": true, "skipTemplates": true }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["./*", "../*", "!./+types", "!./+types/*"],
+            "message": "Use an absolute import: '@/…' for src/ or '~/…' for app/. Only a route's './+types/*' import stays relative."
+          }
+        ]
+      }
+    ]
+  }
+}

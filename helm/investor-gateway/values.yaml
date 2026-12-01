@@ -1,0 +1,60 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/investor-gateway
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    memory: 256Mi
+    cpu: 100m
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraEnv: []
+
+# Service-specific JVM flags appended to the shared jvm-common defaults.
+jvm:
+  extraOptions:
+    - -Dconfig.file=/etc/investor-gateway/investor-gateway.conf
+
+service:
+  type: ClusterIP
+  port: 8280
+
+gateway:
+  httpPort: 8280
+
+  hypernative:
+    baseUrl: "https://api.hypernative.xyz"
+    clientId: ""
+    screenerPolicyId: ""
+    # Name of the Secret with key: clientSecret (read by the app via HYPERNATIVE_CLIENT_SECRET env var).
+    clientSecretName: investor-gateway-hypernative
+
+  attestation:
+    # How long a signed attestation stays valid. Investor transactions build on a durable
+    # nonce, so this is how long a custodial wallet has to approve a deposit or redemption.
+    expiresInSeconds: 3600
+    # Base58 ID of the vault program the gateway signs compliance attestations for, read
+    # from the protocol-deploy-addresses ConfigMap in the release namespace. Set here only
+    # to render with no cluster to read, which is what the chart check does.
+    vaultProgramId: ""
+    # Name of the Secret with key: compliance-authority.json (a solana-keygen keypair file, mounted as a file at
+    # /etc/investor-gateway/attestation-signer.json and referenced in the config as signerKeypairFile).
+    # This keypair must be the vault's compliance_authority — the vault only accepts attestations
+    # signed by that key.
+    signerSecretName: investor-gateway-signer

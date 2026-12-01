@@ -1,0 +1,76 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.corda.xyz
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - hosts:
+        - admin.corda.xyz
+      secretName: admin-corda-xyz-tls
+webhookIngress:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+
+config:
+  publicSolanaRpcUrl: "https://wilie-0up8tu-fast-mainnet.helius-rpc.com/"
+  privyAppId: "cmv6lb0jw00610fjvn5d1vi31"
+  # PostHog prod project. Public by design.
+  posthogKey: "phc_yVcYPB3sSDkEbmCcwxSSyPprmQmjJTeQFCd4qnzHGkjH"
+
+
+investorPrivy:
+  appId: "cmu45umhc003a0clbfcp3oaen"
+
+entra:
+  enabled: true
+  tenantId: "0dec084a-1092-4c7c-940e-c4f7eff76b4f"
+  clientId: "297dfc99-1cc6-442e-9369-837b5f931259"
+
+signing:
+  custodyWallets:
+    # Curators1
+    - address: "FZa1CTvfQY1ACoNiBYyrixwkUDBs2GqDbnxTehHNDrr7"
+      durableNonceTtlMinutes: 60
+    # Curators2
+    - address: "5hhrAdxdrZ6kiziwDwdmXPwgc5VESqPgUdgStQBUsgeW"
+      durableNonceTtlMinutes: 240
+    # Compliance2
+    - address: "7nTJeJBsYEN86j2NmNJ37wjGMr4en71uaKLC3LCzBHEH"
+      durableNonceTtlMinutes: 240
+    # Compliance3
+    - address: "CzGjKmRcWU1opMtMoE6MZcLNWVcFBYRUzumb7e8gk95k"
+      durableNonceTtlMinutes: 720
+    # Guardians1
+    - address: "2cAgnvhWXtPk5wdXsxiCQYUM9Xa9WSbX9q72NyW8diYP"
+      durableNonceTtlMinutes: 60
+  # Operators35 proposes on each DFNS Operators Squad.
+  squads:
+    # DFNS Operators Squad (Slow)
+    - multisig: "DG3v7xd8WRDdPFLhiPbKUWt1GTc8BSL9TM9zzTa2DoFW"
+      vaultIndex: 0
+      proposer: "HpGzVkLSyBNwmVWdpuGA7mK6oSGyu68GnFb4s14TZ1LN"
+    # DFNS Operators Squad (Medium)
+    - multisig: "DkrksS7Gyx5jp1fKoDn9yWZ2T5jdgp3QjswzpWE8MqUj"
+      vaultIndex: 0
+      proposer: "HpGzVkLSyBNwmVWdpuGA7mK6oSGyu68GnFb4s14TZ1LN"
+    # DFNS Operators Squad (Fast)
+    - multisig: "38iGC5HYjVd7MhhXXf9oqFkBNonqwMaoLLRAsgU192Ex"
+      vaultIndex: 0
+      proposer: "HpGzVkLSyBNwmVWdpuGA7mK6oSGyu68GnFb4s14TZ1LN"
+
+database:
+  host: corda-protocol-prod-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+# Headroom against a memory leak, in line with the preprod load test (PROT-3928). Requests
+# stay at the chart defaults, so this changes no scheduling, only when a pod is OOMKilled.
+resources:
+  limits:
+    memory: 8Gi

@@ -1,0 +1,166 @@
+image:
+  repository: protocol-deployment-devnet.software.r3.com/protocol-tools
+  # Required at deploy time. The same tag as the service images, so the binary
+  # and the programs it was built against come from one build.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+# Fixed rather than derived from the release name: the ServiceAccounts and Roles
+# below are referenced by name from outside the chart, and move to Terraform once
+# the pipeline's Kubernetes credentials are scoped down.
+fullnameOverride: "protocol-init"
+
+# Which chain this release talks to: devnet, mainnet or localnet. The rpc and websocket urls
+# are built from it, with the api key read from the helius-credentials Secret. Empty instead
+# takes both urls from that Secret's deprecated rpc-url and websocket-url keys.
+solana:
+  cluster: ""
+
+# ConfigMaps the phases exchange addresses through. The Roles below are scoped to
+# these names, so renaming one here without renaming it in the arguments the Job
+# is given leaves the phase unable to read what it wrote.
+configMaps:
+  idls: protocol-init-idls
+  keyAddresses: protocol-key-addresses
+  deployAddresses: protocol-deploy-addresses
+
+# What protocol-init deploys with, rendered into the settings file it reads. Required values
+# are stated in values-<environment>.yaml.
+#
+# The groups below differ in how long a value lasts. The authorities and sweepDestination
+# belong to the deploy, and each is moved afterwards by its own protocol-init subcommand.
+# What `vault` names outside its `initialConfig` is settled when the vault account is created
+# and no instruction revisits it; `initialConfig` is only where the vault starts, since
+# update_vault_config moves that half on a live vault. The custody signers are rbac grants,
+# which set_vault_ix_permission rewrites, and set_expiry_window rewrites expiryWindowMinutes.
+initialize:
+  # Who may call initialize_vault against these program ids once the deploy is done. The key
+  # K8s generates to sign the initialize phase is swept and its Secret deleted in favour of
+  # this address, so a second vault is created by whoever holds it.
+  initAuthority: ~
+  # Who holds the three programs' upgrade authority once the deploy is done. The deploy
+  # authority holds it until then and is discarded, so only this address can hand it on.
+  upgradeAuthority: ~
+  # Where SOL the deploy did not spend goes back to. Not the vault's rent destination, which
+  # rbac sends to the protocol payer that fronted it.
+  sweepDestination: ~
+
+  # Ceiling on how far ahead a proxied call's `expires_at` may be dated, in minutes.
+  # 30 days.
+  #
+  # A backstop rather than policy: what an approval actually gets is the per-signer window
+  # in curator-backend (signing.custodyWallets, hours for custody, and days for a multisig),
+  # and this only has to be wide enough to hold the widest of them.
+  # curator-backend refuses to start when one is wider, so the mismatch is a failed
+  # rollout instead of a proxy call rejected after a custodian has already approved it.
+  # Shared by every environment on purpose: a ceiling that drifts per environment is a
+  # ceiling that fails in one of them. `0` removes it.
+  #
+  # On a live environment, lower the signer windows before lowering this, and raise this
+  # before raising them.
+  expiryWindowMinutes: 43200
+
+  # The vault's identity, written when the vault account is created.
+  vault:
+    # The mint the vault takes deposits in.
+    stablecoinMint: ~
+    # Optional legacy-SPL token identity. When name and symbol are set, protocol-init creates
+    # the Metaplex metadata account for a fresh vToken mint and leaves initAuthority as its
+    # update authority. The URI may be empty when there is no off-chain JSON document yet.
+    vtokenName: ""
+    vtokenSymbol: ""
+    vtokenUri: ""
+
+    # Where the vault starts. update_vault_config changes all of this on a live vault, so an
+    # environment already deployed is moved with that instruction rather than by editing here
+    # and redeploying.
+    initialConfig:
+      entryFeeBps: ~
+      exitFeeBps: ~
+      priceToleranceBps: ~
+      minInvestment: ~
+      # Owns the token account the vault's fees collect in.
+      feeRecipientOwner: ~
+      # Owns the token account redemptions leave the vault through.
+      offrampDestinationOwner: ~
+      # Oracle modes:
+      # - local is the test oracle, whose price an admin sets directly.
+      # - chainlinkcache is a Chainlink Data Streams pull cache, which needs the two feed ids and
+      #   holds no price until signed reports are pushed in.
+      # - pyth is a pyth push oracle that reads off an on-chain account fed by pyth.
+      #
+      # A wrapper keeps the settings it was initialized with for its whole life; what
+      # update_vault_config changes is which wrapper the vault reads, so moving an environment
+      # onto a different feed means standing a second wrapper up first.
+      vtokenOracle:
+        mode: ~
+        # How old a price may be before deposits and redemptions are refused.
+        stalenessThresholdSeconds: ~
+        # The feed each wrapper caches, as 32 hex bytes. Required in production mode and refused
+        # in local mode.
+        feedId: ~
+        # on-chain account where to find data for (pyth) push oracle
+        sourceAccount: ~
+      stablecoinOracle:
+        mode: ~
+        stalenessThresholdSeconds: ~
+        feedId: ~
+        sourceAccount: ~
+
+  # Who signs each instruction, keyed by instruction name. Name an instruction in
+  # custodiedSigners or squadsSigners, not both. An instruction in neither cannot be called.
+  # Leave out add_to_vtoken_whitelist and remove_from_vtoken_whitelist, because the whitelist
+  # signer always signs those.
+  #
+  # The custody wallet that signs each instruction. curator-backend's signing.custodyWallets
+  # sets how long the wallet has to sign.
+  #
+  #   custodiedSigners:
+  #     engage_emergency_stop:
+  #       address: Cust1111111111111111111111111111111111111111
+  custodiedSigners: {}
+  # The SquadsV4 multisig each instruction is proposed to, keyed by instruction name.
+  #
+  # The multisig is checked on chain before anything is granted. The permission goes to the
+  # multisig's vault PDA, and `vaultIndex` picks the executing vault (default 0). It must match
+  # the multisig's vaultIndex in curator-backend's signing.squads, which also names who opens
+  # the proposals.
+  #
+  # A multisig signer's deadline is always the vault authority's expiry window. A waiting
+  # proposal fails to land if another opens on the same multisig first, and must be redone.
+  #
+  #   squadsSigners:
+  #     pause:
+  #       multisig: Squad111111111111111111111111111111111111111
+  #       vaultIndex: 0
+  squadsSigners: {}
+
+job:
+  # keygen or initialize. Empty renders no Job at all, which installs the
+  # ServiceAccounts and RBAC on their own.
+  phase: ""
+  # Unique per run, so a re-run does not collide with a finished Job. The runner
+  # script derives it from the build.
+  name: ""
+  # Everything after the subcommand, as a list.
+  args: []
+  # A phase that has not finished by this point is stuck rather than slow: the
+  # sequence is a few dozen transactions.
+  activeDeadlineSeconds: 900
+  # Kept long enough to read the logs of a failed run before it disappears.
+  ttlSecondsAfterFinished: 3600
+
+# Both phases are short and almost entirely waiting on RPC. Requests stay small
+# because the smoke-test K8s cluster runs them alongside the whole stack.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

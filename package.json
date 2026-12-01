@@ -1,0 +1,46 @@
+{
+  "name": "solana-test-harness",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "setup": "scripts/setup.sh",
+    "keys": "scripts/keys.sh",
+    "local-indexer": "scripts/run-indexer-localnet.sh",
+    "local-investor-gateway": "scripts/run-investor-gateway-localnet.sh",
+    "local-curator-backend": "scripts/run-curator-backend-localnet.sh",
+    "local-investor-records": "scripts/run-investor-records-localnet.sh",
+    "test": "scripts/test.sh",
+    "test:skip": "scripts/test.sh --skip-local-validator",
+    "airdrop": "scripts/airdrop.sh",
+    "test:vitest": "vitest run",
+    "typecheck:idl": "tsc -p tsconfig.idl.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@anchor-lang/borsh": "^1.2.0",
+    "@anchor-lang/core": "^1.2.0",
+    "@chainlink/data-streams-sdk": "^1.2.1",
+    "@emnapi/core": "^1.11.2",
+    "@emnapi/runtime": "^1.11.2",
+    "@solana-program/token": "^0.13.0",
+    "@solana/kit": "^6.9.0",
+    "@solana/web3.js": "^1.98.4",
+    "bn.js": "^5.2.2",
+    "bufferutil": "^4.1.0",
+    "dotenv": "^16.6.1",
+    "esbuild": "^0.28.1",
+    "snappy": "^7.3.3",
+    "utf-8-validate": "^6.0.6"
+  },
+  "devDependencies": {
+    "@types/bn.js": "^5.1.6",
+    "prettier": "3.9.9",
+    "tsx": "^4.21.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.9"
+  },
+  "overrides": {
+    "toml": "^5.0.1"
+  }
+}

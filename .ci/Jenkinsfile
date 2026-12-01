@@ -1,0 +1,516 @@
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import static com.r3.build.BuildControl.killAllExistingBuildsForJob
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.KubernetesCluster
+import com.r3.build.enums.BuildEnvironment
+
+boolean isPrimaryBranch = env.BRANCH_IS_PRIMARY == 'true'
+
+if (isPrimaryBranch) {
+    // Queue primary-branch builds rather than kill them: every main build must finish so its
+    // images get published.
+    properties([disableConcurrentBuilds()])
+} else {
+    killAllExistingBuildsForJob(env.JOB_NAME, env.BUILD_NUMBER.toInteger())
+}
+
+// The docker sidecar gets 2 CPUs because the image builds run inside its buildx daemon. One CPU
+// starves them; more makes the pod slow to schedule.
+KubernetesAgent k8s = new KubernetesAgent(
+    BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+    KubernetesCluster.JenkinsAgents,
+    3,
+    'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+.withDocker(2)
+
+def gradlew(String tasks) {
+    sh "./gradlew ${tasks} -PskipProgramBuild --no-daemon --non-interactive --stacktrace --info"
+}
+
+// Looks up the given groups, which tags a reusable group's images with this build's version, and
+// puts each <GROUP>_INPUTS_HASH and <GROUP>_REUSABLE it prints into the environment.
+def lookupReusable(String groups) {
+    readProperties(text: sh(returnStdout: true, script: "./.ci/reusable-images.sh lookup ${groups}"))
+        .each { name, value -> env.setProperty(name, value) }
+}
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            podRetention always()
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            showRawYaml true
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    options {
+        ansiColor('xterm')
+        buildDiscarder(logRotator(daysToKeepStr: '14', artifactDaysToKeepStr: '14'))
+        parallelsAlwaysFailFast()
+        timeout(time: 1, unit: 'HOURS')
+        timestamps()
+    }
+
+    environment {
+        ARTIFACTORY_CREDENTIALS = credentials('artifactory-credentials')
+        CORDA_ARTIFACTORY_USERNAME = "${env.ARTIFACTORY_CREDENTIALS_USR}"
+        CORDA_ARTIFACTORY_PASSWORD = "${env.ARTIFACTORY_CREDENTIALS_PSW}"
+        // Credentials for the Hypernative "Jenkins" API key in the "R3 - Testing Environment"
+        HYPERNATIVE_CLIENT_ID = "Dpx9vgliOJpxXYjhLiPc"
+        HYPERNATIVE_CLIENT_SECRET = credentials('hypernative-client-secret-integration-tests-2')
+        // Screener policy the gateway integration test and the smoke test both screen against.
+        // https://app.hypernative.xyz/screener/addresses/policies/cf01e75d-46a7-4e47-a60c-086ad2c5a047
+        HYPERNATIVE_SCREENER_POLICY_ID = 'cf01e75d-46a7-4e47-a60c-086ad2c5a047'
+        // Where CI pushes the images it builds. One registry serves every environment, because the
+        // images carry no environment-specific config. Helm applies that at deploy time.
+        DEPLOYMENT_DOCKER_REGISTRY = 'protocol-deployment-devnet.software.r3.com'
+        // Where base images come from. This Artifactory repository caches Docker Hub, which the
+        // build cannot pull from directly because the Jenkins fleet shares one rate-limited IP.
+        DOCKERHUB_REGISTRY = 'protocol-dockerhub.software.r3.com'
+        // Makes Testcontainers pull its Docker Hub images through the above cache too.
+        TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX = "${env.DOCKERHUB_REGISTRY}/library/"
+        GRADLE_USER_HOME = "/host_tmp/gradle"
+        // On CI the Docker daemon runs in a separate sidecar container, accessible only via TCP,
+        // not Unix sockets. Ryuk (the testcontainers session reaper) can't start in that setup:
+        // https://github.com/testcontainers/testcontainers-java/issues/9137. This is not a major issue since
+        // k8s cleans up everything at the end of the build anyway.
+        TESTCONTAINERS_RYUK_DISABLED = 'true'
+        OFF_CHAIN_PACKAGES = '--workspace --exclude vault --exclude rbac --exclude oracle_wrapper --exclude vault-core --exclude vault-tests --exclude rbac-tests'
+        // Every build compiles from a clean target/, so incremental state is never reused.
+        CARGO_INCREMENTAL = '0'
+        // Full debug info only adds to what the compiles write to the pod's one shared disk. Line
+        // tables keep file and line numbers in test backtraces.
+        CARGO_PROFILE_DEV_DEBUG = 'line-tables-only'
+        CARGO_PROFILE_TEST_DEBUG = 'line-tables-only'
+        // Stamped on every artifact; only primary-branch builds get an orderable version.
+        BUILD_VERSION = "${isPrimaryBranch ? "0.1.${env.BUILD_NUMBER}" : "${env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9_.-]', '-')}-${env.BUILD_NUMBER}"}-${env.GIT_COMMIT?.take(7)}"
+        // Only primary-branch builds write the shared per-image `:buildcache` tag (see
+        // .ci/build-image.sh), so pull-request builds read main's cache but never poison it.
+        PUSH_IMAGE_CACHE = "${isPrimaryBranch}"
+        // .ci/build-image.sh lists each image it pushes here, relative to the repo root, so
+        // .ci/delete-published-images.sh can remove a failed build's images.
+        PUSHED_IMAGES_FILE = 'target/pushed-images'
+        // The base image the service images are built on, which the Service Images stage publishes
+        // when the registry doesn't have it yet.
+        JRE_BASE_IMAGE = "${env.DEPLOYMENT_DOCKER_REGISTRY}/distroless-jre:${sh(script: './.ci/distroless-jre.sh tag', returnStdout: true).trim()}"
+    }
+
+    stages {
+        stage('Set Up') {
+            steps {
+                script {
+                    currentBuild.displayName = env.BUILD_VERSION
+                    currentBuild.description = env.CHANGE_TITLE ?:
+                        sh(returnStdout: true, script: 'git log -1 --format=%s').trim()
+                }
+                sh './scripts/install-dependencies.sh'
+                sh './scripts/docker-login.sh "$DOCKERHUB_REGISTRY" "$DEPLOYMENT_DOCKER_REGISTRY"'
+            }
+        }
+        stage('Look Up Reusable Programs') {
+            // PR builds reuse images that an earlier build already tested with the same inputs, and skip building
+            // and checking them (see .ci/reusable-images.sh). Main always builds and tests them. The programs are
+            // looked up first, from their sources, so a PR that reuses them skips building them too.
+            steps {
+                script {
+                    lookupReusable('programs')
+                }
+            }
+        }
+        stage('Build Programs & Pre-checks') {
+            parallel {
+                stage('Rustfmt') {
+                    steps {
+                        sh 'cargo fmt --all --check'
+                    }
+                }
+                stage('Prettier') {
+                    steps {
+                        sh 'npm run format:check'
+                    }
+                }
+                stage('Check Cargo.lock') {
+                    steps {
+                        // --locked fails rather than rewrite a Cargo.lock that is out of sync with the manifests.
+                        sh 'cargo metadata --locked --format-version 1 > /dev/null'
+                    }
+                }
+                stage('Cargo Advisories') {
+                    // New advisories against an unchanged Cargo.lock are caught by the weekday cron
+                    // in .ci/JenkinsfileSnyk, so unrelated pull requests aren't blocked by them.
+                    when {
+                        allOf {
+                            changeRequest()
+                            expression {
+                                sh(returnStatus: true, script: "git diff --quiet 'origin/${env.CHANGE_TARGET}' HEAD -- Cargo.lock deny.toml .ci/check-advisory-ignores.sh") != 0
+                            }
+                        }
+                    }
+                    steps {
+                        sh './.ci/check-advisory-ignores.sh'
+                        sh 'cargo deny --locked check advisories'
+                    }
+                }
+                stage('Check Helm Charts') {
+                    steps {
+                        sh './scripts/check-helm-charts.sh'
+                    }
+                }
+                stage('Build Programs') {
+                    when { expression { env.PROGRAMS_REUSABLE != 'true' } }
+                    steps {
+                        // The build a deploy runs, under the localnet ids committed in the source.
+                        sh './scripts/build-verifiable.sh --oracle-mode local'
+                        sh 'cp target/verifiable/*.so target/deploy/'
+                    }
+                }
+                // The Rust images need only the IDLs, not the program binaries.
+                stage('IDLs & Rust Images') {
+                    stages {
+                        stage('Setup Image Cache') {
+                            steps {
+                                // Creates the shared buildx builder before the image stages, so they don't race to
+                                // create it.
+                                sh './.ci/setup-image-cache.sh'
+                            }
+                        }
+                        stage('Build IDLs') {
+                            when { expression { env.PROGRAMS_REUSABLE != 'true' } }
+                            steps {
+                                sh './scripts/build-idls.sh --oracle-mode local'
+                            }
+                        }
+                        stage('Extract Programs') {
+                            when { expression { env.PROGRAMS_REUSABLE == 'true' } }
+                            steps {
+                                sh './.ci/reusable-images.sh extract-programs'
+                            }
+                        }
+                        stage('Look Up Reusable Rust') {
+                            // The rust group hashes the IDLs, so it is looked up once they exist.
+                            steps {
+                                script {
+                                    lookupReusable('rust')
+                                }
+                            }
+                        }
+                        // One after another: four Rust release builds at once would fight over the daemon's CPU.
+                        stage('Protocol Tools') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                sh './.ci/build-image.sh protocol-tools tools/Dockerfile .'
+                            }
+                        }
+                        stage('Investor Backend') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                sh './.ci/build-image.sh investor-backend apps/investor-backend/Dockerfile .'
+                            }
+                        }
+                        stage('Curator Backend') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                sh './.ci/build-image.sh curator-backend apps/curator-ui/backend/Dockerfile .'
+                            }
+                        }
+                        // Slowest of the four: the Data Streams SDK pulls a second, older
+                        // reqwest and hyper alongside the workspace's own.
+                        stage('Chainlink Watcher') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                sh './.ci/build-image.sh chainlink-watcher apps/chainlink-watcher/Dockerfile .'
+                                // The smoke test never starts this image, so this catches a missing
+                                // libssl3. HOME is needed because clap builds the --keypair default.
+                                sh 'docker run --rm -e HOME=/tmp "$DEPLOYMENT_DOCKER_REGISTRY/chainlink-watcher:$BUILD_VERSION" --version'
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        stage('Look Up Reusable Images') {
+            // These groups hash the program binaries and IDLs too, so they are looked up once those exist.
+            steps {
+                script {
+                    lookupReusable('program-tests corda-rr curator-ui services')
+                }
+            }
+        }
+        stage('Build Images & Checks') {
+            // The Testcontainers Services Check runs in a later stage: competing with buildx for
+            // the docker daemon made its container-create calls time out.
+            parallel {
+                // One after another: the cargo builds share target/ and the pod's one disk, and each
+                // runs about three times slower when they overlap.
+                stage('Programs & Rust Crates') {
+                    stages {
+                        stage('Program Tests') {
+                            when { expression { env.PROGRAM_TESTS_REUSABLE != 'true' } }
+                            steps {
+                                sh './scripts/keys.sh'
+                                sh './scripts/test.sh --skip-build'
+                            }
+                            post {
+                                always {
+                                    junit '**/target/nextest/default/*.xml,**/target/test-results/**/*.xml'
+                                }
+                                failure {
+                                    // A validator that fails to start surfaces its cause only in the test-ledger log.
+                                    archiveArtifacts artifacts: '.anchor/test-ledger/test-ledger-log.txt',
+                                                     allowEmptyArchive: true
+                                }
+                            }
+                        }
+                        stage('Backend Checks') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                // The excluded on-chain crates still compile as dependencies. --no-deps
+                                // keeps their Anchor macro lints from gating this stage; Rustfmt covers
+                                // formatting workspace-wide.
+                                sh 'cargo clippy $OFF_CHAIN_PACKAGES --all-targets --no-deps --locked -- -D warnings'
+                                // Keep junit separate from the Anchor program tests'.
+                                sh 'cargo nextest run --profile backends $OFF_CHAIN_PACKAGES --locked'
+                            }
+                            post {
+                                always {
+                                    junit '**/target/nextest/backends/*.xml'
+                                }
+                            }
+                        }
+                        stage('Transaction Parser') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                // The inspector is distributed as a standalone Linux executable.
+                                sh 'cargo build --release --locked -p transaction-parser'
+                                archiveArtifacts artifacts: 'target/release/transaction-parser', fingerprint: true
+                            }
+                        }
+                    }
+                }
+                stage('IDL TS Typecheck') {
+                    steps {
+                        sh 'npm run typecheck:idl'
+                    }
+                }
+                // Each UI is compiled here with the dependencies its checks installed, so its image
+                // build only packages the result rather than installing them again.
+                stage('Curator UI') {
+                    when { expression { env.CURATOR_UI_REUSABLE != 'true' } }
+                    stages {
+                        stage('Checks') {
+                            steps {
+                                dir('apps/curator-ui') {
+                                    sh 'npm ci'
+                                    sh 'npm run typecheck'
+                                    sh 'npm test'
+                                }
+                            }
+                            post {
+                                always {
+                                    junit 'apps/curator-ui/test-results/*.xml'
+                                }
+                            }
+                        }
+                        stage('Build Image') {
+                            steps {
+                                dir('apps/curator-ui') {
+                                    // `npm run build` would type-check again.
+                                    sh 'npx vite build'
+                                }
+                                sh './.ci/build-image.sh curator-ui apps/curator-ui/Dockerfile . dist=apps/curator-ui/dist'
+                            }
+                        }
+                    }
+                }
+                stage('Investor UI') {
+                    when { expression { env.CORDA_RR_REUSABLE != 'true' } }
+                    stages {
+                        stage('Checks') {
+                            steps {
+                                // corda-rr's react-router/Vite build is transpile-only, so nothing else
+                                // type-checks it.
+                                dir('apps/corda-rr') {
+                                    sh 'npm ci'
+                                    sh 'npm run typecheck'
+                                    sh 'npm run lint'
+                                    sh 'npm run test'
+                                }
+                            }
+                            post {
+                                always {
+                                    junit 'apps/corda-rr/test-results/*.xml'
+                                }
+                            }
+                        }
+                        stage('Build Image') {
+                            steps {
+                                dir('apps/corda-rr') {
+                                    // DOCKER_BUILD=1 gives the server layout the image runs.
+                                    sh 'DOCKER_BUILD=1 npm run build'
+                                }
+                                sh './.ci/build-image.sh corda-rr apps/corda-rr/Dockerfile apps/corda-rr build=apps/corda-rr/build'
+                            }
+                        }
+                    }
+                }
+                stage('Service Images') {
+                    when { expression { env.SERVICES_REUSABLE != 'true' } }
+                    steps {
+                        sh './.ci/distroless-jre.sh publish'
+                        dir('services') {
+                            gradlew('publishImage --no-parallel --no-configuration-cache')
+                        }
+                    }
+                }
+                stage('Programs Image') {
+                    when { expression { env.PROGRAMS_REUSABLE != 'true' } }
+                    steps {
+                        // Its own small context, because BuildKit walks the whole context, here every
+                        // cargo build in target/, even when a dockerignore excludes it.
+                        sh 'rm -rf target/programs-image && mkdir target/programs-image'
+                        sh 'cp -r target/deploy target/idl target/types target/programs-image/'
+                        sh './.ci/build-image.sh programs .ci/docker/programs/Dockerfile target/programs-image'
+                    }
+                }
+                stage('Test Validator Image') {
+                    when { expression { env.PROGRAM_TESTS_REUSABLE != 'true' } }
+                    steps {
+                        sh 'SOLANA_VERSION="$(./scripts/anchor-toml-version.sh solana_version)" ./.ci/build-image.sh test-validator .ci/docker/test-validator/Dockerfile target/deploy'
+                    }
+                }
+            }
+        }
+        stage('Deployment & Services Check') {
+            // The smoke test needs no local docker daemon, so it runs alongside the Services Check
+            // rather than after it.
+            parallel {
+                // The two Testcontainers suites one after another, so neither has its
+                // container-create calls time out behind the other's.
+                stage('Testcontainers Checks') {
+                    stages {
+                        stage('Services Check') {
+                            when { expression { env.SERVICES_REUSABLE != 'true' } }
+                            steps {
+                                dir('services') {
+                                    gradlew('check')
+                                }
+                            }
+                            post {
+                                always {
+                                    junit '**/build/test-results/**/*.xml'
+                                }
+                            }
+                        }
+                        // Needs the docker daemon; the profile runs only what Backend Checks left out.
+                        stage('Investor Records Check') {
+                            when { expression { env.RUST_REUSABLE != 'true' } }
+                            steps {
+                                sh 'cargo nextest run --profile database -p investor-records -p investor-backend -p curator-backend --locked'
+                            }
+                            post {
+                                always {
+                                    junit '**/target/nextest/database/*.xml'
+                                }
+                            }
+                        }
+                    }
+                }
+                // One step per phase, so the log shows which part of the deploy failed. The
+                // deploy-protocol phases mirror .cd/Jenkinsfile.deploy-all, so a phase added to one
+                // belongs in the other. The test-stack phases only run here.
+                stage('Deployment Smoke Test') {
+                    environment {
+                        KUBECONFIG_CONTENT = credentials('devnet-kubeconfig')
+                    }
+                    stages {
+                        // What a real environment already has: a namespace, a Solana network with
+                        // the programs on it, a database for the indexers, a funded wallet to
+                        // deploy out of, and a mint to take deposits in. Unlike the validator,
+                        // which the next steps send transactions to, nothing waits for the
+                        // database here, so it starts while the protocol deploys and is ready by
+                        // the time the services need it.
+                        stage('Stand Up Environment') {
+                            steps {
+                                sh './.ci/deployment-smoke-test.sh test-stack create-namespace'
+                                sh './.ci/deployment-smoke-test.sh image-pull-secret'
+                                sh './.ci/deployment-smoke-test.sh test-stack start-validator'
+                                sh './.ci/deployment-smoke-test.sh test-stack start-database'
+                                sh './.ci/deployment-smoke-test.sh test-stack create-funding-wallet'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol create-deploy-authority'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol fund-deploy-authority'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol verify-deploy-authority'
+                                sh './.ci/deployment-smoke-test.sh test-stack create-stablecoin-mint'
+                                sh './.ci/deployment-smoke-test.sh test-stack create-squads-multisig'
+                            }
+                        }
+                        // The deploy pipeline's phases, minus build-programs and deploy-programs
+                        // (the validator already has the programs) and the deploy-authority phases
+                        // (they ran above, because the mint is paid for from the key they fund).
+                        // verify-deploy runs after the two handovers, because that is the protocol
+                        // devnet's services run against, and before discard-deploy-authority,
+                        // because funding the test investor spends from the deploy authority.
+                        stage('Deploy Protocol') {
+                            steps {
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol verify-programs'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol publish-idls'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol create-rbac-admin'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol generate-keys'
+                                sh './.ci/deployment-smoke-test.sh test-stack verify-keygen-rerun'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol bootstrap-protocol-config'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol initialize-vault'
+                                sh './.ci/deployment-smoke-test.sh read-addresses'
+                                sh './.ci/deployment-smoke-test.sh test-stack deploy-services'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol reset-init-authority'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol rotate-upgrade-authority'
+                                sh './.ci/deployment-smoke-test.sh test-stack verify-deploy'
+                                sh './.ci/deployment-smoke-test.sh deploy-protocol discard-deploy-authority'
+                            }
+                        }
+                    }
+                    post {
+                        failure {
+                            sh './.ci/deployment-smoke-test.sh diagnostics'
+                        }
+                        cleanup {
+                            sh './.ci/deployment-smoke-test.sh delete-namespace'
+                        }
+                    }
+                }
+            }
+        }
+        stage('Tag Reusable Images') {
+            // Last, so only a build whose checks and smoke test all passed makes its images reusable.
+            steps {
+                sh './.ci/reusable-images.sh mark programs program-tests rust corda-rr curator-ui services'
+            }
+        }
+    }
+    post {
+        unsuccessful {
+            // Both the Anchor program tests and the JVM service tests spin up a
+            // solana-test-validator.
+            archiveArtifacts artifacts: '**/validator*.log,**/build/**/*.xml',
+                             allowEmptyArchive: true,
+                             fingerprint: false
+            // Removes the images a failed build pushed. Images another tag still points at, such
+            // as reusable images, are kept. `|| true` so a failed cleanup never changes why the
+            // build failed.
+            sh './.ci/delete-published-images.sh || true'
+        }
+        failure {
+            script {
+                if (isPrimaryBranch) {
+                    sendSlackNotifications('danger', 'BUILD FAILURE', false, '#r3-labs-eng-solana')
+                }
+            }
+        }
+    }
+}

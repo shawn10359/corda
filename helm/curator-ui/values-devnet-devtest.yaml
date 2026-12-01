@@ -1,0 +1,7 @@
+# Selected by deploy-curator-ui.sh for `--environment devnet-devtest`.
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.devtest.devnet.corda.xyz

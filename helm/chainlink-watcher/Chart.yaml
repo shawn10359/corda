@@ -1,0 +1,11 @@
+apiVersion: v2
+name: chainlink-watcher
+description: Pushes a Chainlink Data Streams report to an oracle wrapper when the price moves.
+type: application
+version: 0.1.0
+appVersion: "latest"
+
+dependencies:
+  - name: protocol-common
+    version: 0.1.0
+    repository: "file://../protocol-common"

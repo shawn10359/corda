@@ -1,0 +1,104 @@
+{{/*
+Renders the curator-backend config.json from the flat .Values.config keys.
+Non-secret settings only — secrets stay as env vars sourced from K8s Secrets
+(see deployment.yaml). Required keys are always rendered, so an unset value
+reaches the backend as "" and is rejected at startup rather than silently
+dropped; optional keys are added only when set, so the JSON never carries nulls
+(the backend parses with deny_unknown_fields / typed fields).
+*/}}
+{{- $c := .Values.config -}}
+{{- $vaultProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-program" "override" .Values.config.vaultProgramId) -}}
+{{- $rbacProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "rbac-program" "override" .Values.config.rbacProgramId) -}}
+{{- $oracleWrapperProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "oracle-wrapper-program" "override" .Values.config.oracleWrapperProgramId) -}}
+{{- $vaultId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-id" "override" .Values.config.vaultId) -}}
+{{- $vault := dict -}}
+{{- /* Render vault_id as a STRING, not `int64`: it's a full u64 and int64 
+       conversion silently collapses any value above i64::MAX to 0. 
+       (the deploy derives vault_id from 8 random bytes). 
+       The backend accepts the string form (see `RawVault` in apps/curator-ui/backend/src/config/mod.rs). */ -}}
+{{- $_ := set $vault "vault_id" (required "no vault-id in the protocol-deploy-addresses ConfigMap — set config.vaultId to override" $vaultId | toString) -}}
+{{- $localOracle := .Values.localOracle | default dict -}}
+{{- if and $localOracle.enabled $localOracle.secretName -}}
+  {{- if not $localOracle.key }}{{- fail "localOracle.secretName is set, so localOracle.key is required" }}{{- end -}}
+  {{- $_ := set $vault "local_oracle_admin_keypair_path" (printf "/etc/curator-backend/%s" $localOracle.key) -}}
+{{- end -}}
+{{- with $c.addressFieldPaths }}{{- $_ := set $vault "address_field_paths" . }}{{- end -}}
+{{- $cfg := dict
+      "http_port" ($c.httpPort | int)
+      "indexer_base_url" $c.indexerBaseUrl
+      "vault_base_url" $c.vaultBaseUrl
+      "vault_program_id" (required "no vault-program in the protocol-deploy-addresses ConfigMap — set config.vaultProgramId to override" $vaultProgramId)
+      "rbac_program_id" (required "no rbac-program in the protocol-deploy-addresses ConfigMap — set config.rbacProgramId to override" $rbacProgramId)
+      "oracle_wrapper_program_id" (required "no oracle-wrapper-program in the protocol-deploy-addresses ConfigMap — set config.oracleWrapperProgramId to override" $oracleWrapperProgramId)
+      "vaults" (list $vault) -}}
+{{- with $c.allowedOrigins }}{{- $_ := set $cfg "allowed_origins" . }}{{- end -}}
+{{- with $c.publicSolanaRpcUrl }}{{- $_ := set $cfg "public_solana_rpc_url" . }}{{- end -}}
+{{- with $c.testCutoffIntervalMinutes }}{{- $_ := set $cfg "test_cutoff_interval_minutes" (. | int) }}{{- end -}}
+{{- /* Required, because any grant can move to a custody wallet or a multisig without a
+       redeploy, and both are built against a durable nonce. */ -}}
+{{- $_ := set $cfg "nonce_authority_keypair_path" (printf "/etc/curator-backend/%s" (required "signing.nonceAuthority.key is required" .Values.signing.nonceAuthority.key)) -}}
+{{- $_ := set $cfg "vtoken_whitelist_keypair_path" (printf "/etc/curator-backend/%s" (required "signing.vtokenWhitelist.key is required" .Values.signing.vtokenWhitelist.key)) -}}
+{{- $custodyWallets := list -}}
+{{- range $index, $wallet := .Values.signing.custodyWallets | default list -}}
+  {{- if not $wallet.address }}{{- fail (printf "signing.custodyWallets[%d].address is required" $index) }}{{- end -}}
+  {{- if not $wallet.durableNonceTtlMinutes }}{{- fail (printf "signing.custodyWallets[%d].durableNonceTtlMinutes is required" $index) }}{{- end -}}
+  {{- $custodyWallets = append $custodyWallets (dict "address" $wallet.address "durable_nonce_ttl_minutes" ($wallet.durableNonceTtlMinutes | int64)) -}}
+{{- end -}}
+{{- if $custodyWallets }}{{- $_ := set $cfg "custody_wallets" $custodyWallets }}{{- end -}}
+{{- /* The protocol payer is required, so an unset secret fails here rather than
+       rendering a config the backend rejects at startup. */ -}}
+{{- $payer := .Values.signing.payer | default dict -}}
+{{- if not $payer.secretName }}{{- fail "signing.payer.secretName is required — it names the Secret holding the protocol payer keypair" }}{{- end -}}
+{{- if not $payer.key }}{{- fail "signing.payer.key is required — it names the keypair file inside signing.payer.secretName" }}{{- end -}}
+{{- $_ := set $cfg "payer_keypair_path" (printf "/etc/curator-backend/%s" $payer.key) -}}
+{{- $squads := list -}}
+{{- range $index, $squad := .Values.signing.squads | default list -}}
+  {{- if not $squad.multisig }}{{- fail (printf "signing.squads[%d].multisig is required" $index) }}{{- end -}}
+  {{- if not (hasKey $squad "vaultIndex") }}{{- fail (printf "signing.squads[%d].vaultIndex is required" $index) }}{{- end -}}
+  {{- if not $squad.proposer }}{{- fail (printf "signing.squads[%d].proposer is required" $index) }}{{- end -}}
+  {{- $squads = append $squads (dict "multisig" $squad.multisig "vault_index" ($squad.vaultIndex | int) "proposer" $squad.proposer) -}}
+{{- end -}}
+{{- if $squads }}{{- $_ := set $cfg "squads" $squads }}{{- end -}}
+{{- if $c.privyAppId }}
+  {{- $privy := dict "app_id" $c.privyAppId -}}
+  {{- with $c.privyClientId }}{{- $_ := set $privy "client_id" . }}{{- end -}}
+  {{- $_ := set $cfg "privy" $privy -}}
+{{- end -}}
+{{- if and .Values.investorPrivy.enabled .Values.investorPrivy.appId }}
+  {{- $_ := set $cfg "investor_privy" (dict "app_id" .Values.investorPrivy.appId) -}}
+{{- end -}}
+{{/* Entra SSO. Both URIs default to the ingress host so they track the name the app is
+served on, which is why an empty one fails here — the hostname is the chart's to know. The
+tenant, client and roles the backend reads are validated when it starts. */}}
+{{- if .Values.entra.enabled -}}
+  {{- $e := .Values.entra -}}
+  {{- if and (not $e.redirectUri) (not .Values.ingress.host) }}{{- fail "entra.redirectUri defaults to ingress.host, which is empty — set ingress.host in values-<env>.yaml, or set entra.redirectUri" }}{{- end -}}
+  {{- $entra := dict
+        "tenant_id" $e.tenantId
+        "client_id" $e.clientId
+        "redirect_uri" ($e.redirectUri | default (printf "https://%s/api/auth/callback" .Values.ingress.host))
+        "post_logout_redirect_uri" ($e.postLogoutRedirectUri | default (printf "https://%s/" .Values.ingress.host))
+        "roles" $e.roles -}}
+  {{- if $e.sessionTtlSeconds }}{{- $_ := set $entra "session_ttl_seconds" ($e.sessionTtlSeconds | int64) }}{{- end -}}
+  {{- $_ := set $cfg "entra" $entra -}}
+{{- end -}}
+{{/* Chainlink Data Streams. Off unless enabled, and the endpoint then answers
+503. Credentials come from the environment (see deployment.yaml). */}}
+{{- if .Values.chainlink.enabled -}}
+  {{- $cl := .Values.chainlink -}}
+  {{- if not $cl.secretName }}{{- fail "chainlink.enabled is true but chainlink.secretName is empty — the API key and secret come from a Secret" }}{{- end -}}
+  {{- $_ := set $cfg "chainlink" (dict "rest_url" $cl.restUrl "access_controller" $cl.accessController) -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "curator-backend.fullname" . }}-config
+  labels:
+    {{- include "curator-backend.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {{- $cfg | toPrettyJson | nindent 4 }}

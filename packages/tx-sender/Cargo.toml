@@ -1,0 +1,23 @@
+[package]
+name = "tx-sender"
+version = "0.1.0"
+description = "Sends batches of instructions as transactions, retrying against a fresh blockhash"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+solana-compute-budget-interface = { workspace = true }
+solana-keypair = { workspace = true }
+solana-rpc-client = { workspace = true }
+solana-signature = { workspace = true }
+solana-transaction = { workspace = true }
+thiserror = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+# The `redact_urls` tests need a real transport error, which needs an async runtime.
+reqwest = { workspace = true }
+tokio = { workspace = true }

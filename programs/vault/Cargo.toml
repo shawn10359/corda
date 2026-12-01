@@ -1,0 +1,33 @@
+[package]
+name = "vault"
+version = "0.1.0"
+description = "Created with Anchor"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "vault"
+
+[features]
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+anchor-spl = { workspace = true, features = ["token"] }
+bytemuck = { workspace = true }
+program-macros = { path = "../../packages/program-macros" }
+solana-ed25519-program = { workspace = true }
+solana-instructions-sysvar = { workspace = true }
+vault-core = { path = "../../packages/vault-core" }
+oracle_wrapper = { path = "../oracle_wrapper", features = ["cpi"] }

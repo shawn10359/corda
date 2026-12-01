@@ -1,0 +1,730 @@
+// ============================================================================
+// Corda Protocol — Full Deployment Pipeline
+//
+// Stands an environment up end to end: it puts the three programs on chain, generates the
+// keys and initializes the vault, deploys the off-chain services against what it just minted,
+// and closes the programs the environment ran before. Only ENVIRONMENT and IMAGE_TAG need to
+// be provided.
+//
+// The services deploy stays a job of its own so a services failure (wrong image tag, helm
+// error) can be re-run without touching the chain — re-running the on-chain half would mint
+// new program IDs and break the environment. The Rebuild button is the same idea applied to
+// this job: it reuses the IDs the original build minted rather than deploying again.
+//
+// This pipeline and the services job it triggers are loaded from main and check out the commit
+// IMAGE_TAG ends in, so the charts, scripts and program sources a deploy runs are the ones its
+// images were built from.
+// ============================================================================
+
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.KubernetesCluster
+import com.r3.build.enums.BuildEnvironment
+
+KubernetesAgent k8s = new KubernetesAgent(
+    BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+    KubernetesCluster.JenkinsAgents,
+    1,
+    // Same image as the CI pipeline
+    'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+.withDocker(2)
+
+// A folder lists only those environments it has access to.
+ENVIRONMENTS_BY_FOLDER = [
+    'Corda-Protocol': [
+        'devnet-demo'    : [infraName: 'devnet',  cluster: 'devnet'],
+        'devnet-devtest' : [infraName: 'devtest', cluster: 'devnet'],
+        'devnet-uat'     : [infraName: 'uat',     cluster: 'devnet'],
+        'mainnet-preprod': [infraName: 'preprod', cluster: 'mainnet'],
+    ],
+    'corda-protocol-prod': [
+        'mainnet-prod'   : [infraName: 'prod',    cluster: 'mainnet'],
+    ],
+]
+
+JOB_FOLDER = env.JOB_NAME.contains('/') ? env.JOB_NAME.substring(0, env.JOB_NAME.lastIndexOf('/')) : ''
+ENVIRONMENTS = ENVIRONMENTS_BY_FOLDER[JOB_FOLDER]
+if (ENVIRONMENTS == null) {
+    error("Jenkins folder '${JOB_FOLDER}' has no environments to deploy; add it to ENVIRONMENTS_BY_FOLDER.")
+}
+
+// The devnet upgrade authority key is held in a Jenkins credential, which is what lets the
+// pipeline fund its own deploy and close the previous program IDs. For mainnet the upgrade
+// authority is external, so both of those are done by hand.
+DEVNET_UPGRADE_AUTH_CREDENTIAL = 'devnet-upgrade-authority'
+
+// The same Helius API key is used for both devnet and mainnet.
+HELIUS_API_KEY_CREDENTIAL = 'helius-api-key'
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ENVIRONMENTS.keySet() as List,
+            description: '''Target environment. Its namespace is where the keys are generated,
+where the vault is stood up and where the services are deployed.'''
+        )
+        string(
+            name: 'IMAGE_TAG',
+            defaultValue: '',
+            description: '''REQUIRED. Tag of the images to deploy (e.g. 0.1.253-a718949). It also
+names the commit the programs are compiled from and the charts are rendered from. Find it from
+Solana/corda-protocol-mvp/main latest build on Jenkins.'''
+        )
+        password(
+            name: 'VTOKEN_MINT_KEYPAIR',
+            defaultValue: '',
+            description: '''Optional. The keypair the vToken mint is created at, as the JSON byte array
+solana-keygen writes. Empty generates one.'''
+        )
+    }
+
+    options {
+        // Covers the hour Fund Deploy Authority Manually may spend waiting on a person, on top
+        // of the on-chain deploy and the services deploy after it.
+        timeout(time: 240, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timestamps()
+        disableConcurrentBuilds()
+        // Copy Artifact denies copies unless the source job grants permission here, and Rebuild
+        // copies this job's own program-ids.properties from the build it reuses. The name is
+        // resolved against this job's folder, so a folder-qualified one finds nothing.
+        copyArtifactPermission('deploy-all')
+    }
+
+    environment {
+        ENVIRONMENT = "${params.ENVIRONMENT}"
+        NAMESPACE = "corda-protocol-${ENVIRONMENTS[params.ENVIRONMENT].infraName}"
+        SOLANA_CLUSTER = "${ENVIRONMENTS[params.ENVIRONMENT].cluster}"
+        IMAGE_TAG = "${params.IMAGE_TAG?.trim()}"
+        DOCKERHUB_REGISTRY = 'protocol-dockerhub.software.r3.com'
+        DEPLOYMENT_DOCKER_REGISTRY = 'protocol-deployment-devnet.software.r3.com'
+        ARTIFACTORY_CREDENTIALS = credentials('artifactory-credentials')
+        CORDA_ARTIFACTORY_USERNAME = "${env.ARTIFACTORY_CREDENTIALS_USR}"
+        CORDA_ARTIFACTORY_PASSWORD = "${env.ARTIFACTORY_CREDENTIALS_PSW}"
+    }
+
+    stages {
+        stage('Validate Params') {
+            steps {
+                script {
+                    if (!params.IMAGE_TAG?.trim()) {
+                        error('IMAGE_TAG is required. Find the tag from Solana/corda-protocol-mvp/main latest build on Jenkins.')
+                    }
+                    // Every tag ends with GIT_COMMIT.take(7) — BUILD_VERSION in .ci/Jenkinsfile.
+                    // A bad tag fails here, before the deploy has spent anything.
+                    env.SOURCE_COMMIT = env.IMAGE_TAG.substring(env.IMAGE_TAG.lastIndexOf('-') + 1)
+                    if (!(env.SOURCE_COMMIT ==~ /[0-9a-f]{7,40}/)) {
+                        error("IMAGE_TAG '${env.IMAGE_TAG}' does not end in a commit sha, so the sources to deploy cannot be determined.")
+                    }
+                    // Checked here, before anything is spent, rather than when the initialize Job reads it.
+                    if (env.VTOKEN_MINT_KEYPAIR) {
+                        // Tracing stays off so the key is never echoed.
+                        def vtokenMint = sh(
+                            script: '''
+                                set +x
+                                printf '%s' "$VTOKEN_MINT_KEYPAIR" | solana-keygen pubkey /dev/stdin
+                            ''',
+                            returnStdout: true
+                        ).trim()
+                        echo "Supplied vToken mint: ${vtokenMint}"
+                    }
+                    currentBuild.displayName = "${params.ENVIRONMENT} — ${env.IMAGE_TAG}"
+                    currentBuild.description = "env=${params.ENVIRONMENT} image=${env.IMAGE_TAG} — deploying..."
+                }
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                // IMAGE_TAG's commit, not the branch the job is configured on.
+                // userRemoteConfigs comes from scm so the clone uses the job's own
+                // credential, since the repo is private.
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: env.SOURCE_COMMIT]],
+                    extensions: [[$class: 'CleanBeforeCheckout']],
+                    userRemoteConfigs: scm.userRemoteConfigs,
+                ])
+                script {
+                    env.GIT_COMMIT_SHORT = sh(
+                        script: 'git rev-parse --short HEAD',
+                        returnStdout: true
+                    ).trim()
+                    echo "Commit : ${env.GIT_COMMIT_SHORT}"
+                }
+                sh './scripts/check-toolchain.sh'
+                sh './scripts/docker-login.sh "$DOCKERHUB_REGISTRY" "$DEPLOYMENT_DOCKER_REGISTRY"'
+            }
+        }
+
+        // If this build was triggered by the Jenkins Rebuild button, load the program IDs
+        // from the original build's archived artifact instead of deploying again (which would
+        // mint a new set of on-chain program IDs and break the environment). The Rebuild
+        // plugin stamps a RebuildCause containing the original build number.
+        stage('Detect Rebuild') {
+            steps {
+                script {
+                    env.IS_RETRY = 'false'
+                    def causes = currentBuild.getBuildCauses('com.sonyericsson.rebuild.RebuildCause')
+                    if (causes) {
+                        def originalBuildNumber = causes[0].upstreamBuild as String
+                        echo "Rebuild detected — original build: #${originalBuildNumber}. Skipping the on-chain deploy and loading program IDs from that build's artifact."
+                        // JOB_BASE_NAME, not JOB_NAME: the name is resolved against this job's
+                        // folder, so the full name would be looked up one folder too deep.
+                        copyArtifacts(
+                            projectName: env.JOB_BASE_NAME,
+                            selector   : specific(originalBuildNumber),
+                            filter     : 'program-ids.properties',
+                            optional   : true,
+                            fingerprintArtifacts: false
+                        )
+                        // Record Program IDs is the last on-chain stage, so no file means that
+                        // build stopped before it and the reclaim closed the programs it had
+                        // deployed. There is nothing on chain for this run to deploy against.
+                        if (!fileExists('program-ids.properties')) {
+                            error("Build #${originalBuildNumber} recorded no program ids, so it never finished its on-chain deploy and what it had put on chain was closed. Rebuild only helps a build that reached Deploy Services — start this one with Build Now.")
+                        }
+                        def props = readProperties(file: 'program-ids.properties')
+                        env.VAULT_PROGRAM_ID          = props.VAULT_PROGRAM_ID
+                        env.RBAC_PROGRAM_ID           = props.RBAC_PROGRAM_ID
+                        env.ORACLE_WRAPPER_PROGRAM_ID = props.ORACLE_WRAPPER_PROGRAM_ID
+                        env.VAULT_ID                  = props.VAULT_ID
+                        env.PROGRAMS_BUILD_NUMBER     = props.PROGRAMS_BUILD_NUMBER ?: originalBuildNumber
+                        env.PREVIOUS_PROGRAM_IDS      = props.PREVIOUS_PROGRAM_IDS ?: ''
+                        if (!env.VAULT_PROGRAM_ID?.trim() || !env.RBAC_PROGRAM_ID?.trim()
+                            || !env.ORACLE_WRAPPER_PROGRAM_ID?.trim() || !env.VAULT_ID?.trim()) {
+                            error("program-ids.properties from build #${originalBuildNumber} is incomplete. Run deploy-services directly with the program IDs from that build instead.")
+                        }
+                        echo "Loaded from build #${originalBuildNumber}:"
+                        echo "Vault Program ID          : ${env.VAULT_PROGRAM_ID}"
+                        echo "RBAC Program ID           : ${env.RBAC_PROGRAM_ID}"
+                        echo "Oracle Wrapper Program ID : ${env.ORACLE_WRAPPER_PROGRAM_ID}"
+                        echo "Vault ID                  : ${env.VAULT_ID}"
+                        env.IS_RETRY = 'true'
+                        archiveArtifacts artifacts: 'program-ids.properties', fingerprint: false
+
+                        def buildDesc = load '.cd/scripts/build-description.groovy'
+                        currentBuild.description = buildDesc.programIds(
+                            "${params.ENVIRONMENT} &middot; image ${env.IMAGE_TAG} &middot; " +
+                            "programs from #${env.PROGRAMS_BUILD_NUMBER}")
+                    }
+                }
+            }
+        }
+
+        stage('Deploy On-Chain') {
+            when { expression { env.IS_RETRY != 'true' } }
+
+            stages {
+                stage('Prepare') {
+                    steps {
+                        script {
+                            // Where the deployment scripts keep their keys by default.
+                            sh 'mkdir -p .keys && chmod 700 .keys'
+
+                            // For devnet we automatically fund the deployment from a key stored in Jenkins (for simplicity this
+                            // is also the devnet upgrade authority). For mainnet the funding comes externally.
+                            if (env.SOLANA_CLUSTER != 'mainnet') {
+                                withCredentials([file(credentialsId: DEVNET_UPGRADE_AUTH_CREDENTIAL, variable: 'FUNDING_WALLET_SRC')]) {
+                                    sh 'cp "$FUNDING_WALLET_SRC" .keys/funding-wallet.json'
+                                }
+                            }
+                        }
+                    }
+                }
+
+                stage('Configure Access') {
+                    steps {
+                        withCredentials([
+                            string(credentialsId: "${ENVIRONMENTS[params.ENVIRONMENT].infraName}-kubeconfig", variable: 'KUBECONFIG_CONTENT'),
+                            string(credentialsId: HELIUS_API_KEY_CREDENTIAL, variable: 'HELIUS_KEY')
+                        ]) {
+                            // Tracing stays off for the whole block: the endpoint carries the api key and the kubeconfig
+                            // is a credential too, and the checks below quote what they were given back on failure.
+                            // withCredentials masks them either way, this is the belt to that braces.
+                            sh '''
+                                set +x
+                                mkdir -p ~/.kube
+                                # The kubeconfig credential is raw YAML on some environments and base64 on others, because
+                                # Jenkins' single-line Secret-text field flattens YAML newlines into spaces. Raw YAML opens
+                                # with "apiVersion"; base64 never does.
+                                if printf '%s' "$KUBECONFIG_CONTENT" | head -c 32 | grep -q apiVersion; then
+                                    printf '%s' "$KUBECONFIG_CONTENT" > ~/.kube/config
+                                else
+                                    printf '%s' "$KUBECONFIG_CONTENT" | base64 -d > ~/.kube/config
+                                fi
+                                chmod 600 ~/.kube/config
+
+                                solana config set --url "https://$SOLANA_CLUSTER.helius-rpc.com/?api-key=$HELIUS_KEY" \
+                                                  --commitment confirmed >/dev/null
+
+                                kubectl -n "$NAMESPACE" get serviceaccount default >/dev/null
+                                echo "kubectl: $NAMESPACE reachable"
+                                echo "solana : $SOLANA_CLUSTER answering, cluster version $(solana cluster-version)"
+                            '''
+                        }
+                    }
+                }
+
+                // The ids the deployed services run against, read while the namespace still
+                // publishes them — the initialize phase later in this build replaces them with
+                // the ones minted here. Close Previous Programs closes the programs they name
+                // once the services deploy has landed on the new ones.
+                stage('Capture Previous Program IDs') {
+                    steps {
+                        script {
+                            def published = sh(
+                                script: '''kubectl -n "$NAMESPACE" get configmap protocol-deploy-addresses \
+                                             -o 'jsonpath={.data}' 2>/dev/null || true''',
+                                returnStdout: true
+                            ).trim()
+                            def previous = []
+                            if (published) {
+                                def addresses = readJSON(text: published)
+                                previous = ['vault-program', 'rbac-program', 'oracle-wrapper-program']
+                                    .collect { addresses.get(it) }
+                                    .findAll { it?.trim() }
+                            }
+                            env.PREVIOUS_PROGRAM_IDS = previous.join(',')
+                            if (previous) {
+                                echo "Programs ${env.ENVIRONMENT} runs until this build lands: ${env.PREVIOUS_PROGRAM_IDS}"
+                            } else {
+                                echo "No programs published in ${env.NAMESPACE} — nothing this build replaces."
+                            }
+                        }
+                    }
+                }
+
+                // The compile, and the minting of the program ids it compiles against. Nothing is
+                // spent here and no key exists yet, so a build that fails is abandoned for free.
+                stage('Build Programs') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh build-programs'
+                    }
+                }
+
+                // The key this build deploys with, and the programs' upgrade authority until the rotation
+                // at the end. Archived before it is funded, so that it outlives a build that dies without
+                // reaching its post handlers.
+                //
+                // After the build, so the key exists only for the part of the build that spends.
+                //
+                // SECURITY: the artifact is a live key for as long as the build runs, so anyone who can
+                // read this job can spend what it holds. On mainnet that is real SOL. It is capped at one
+                // build's funding, because the key is generated here and swept at the end.
+                stage('Create Deploy Authority') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh create-deploy-authority'
+                        sh '''
+                            set +x
+                            mkdir -p archive-keys
+                            cp .keys/deploy-authority.json archive-keys/
+                        '''
+                        archiveArtifacts artifacts: 'archive-keys/deploy-authority.json', fingerprint: true
+                        sh 'rm -rf archive-keys'
+                    }
+                }
+
+                // Devnet funds itself from the wallet this job holds.
+                stage('Fund Devnet Deploy Authority') {
+                    when { expression { env.SOLANA_CLUSTER != 'mainnet' } }
+                    steps {
+                        sh './deployment/deploy-protocol.sh fund-deploy-authority'
+                    }
+                }
+
+                // Mainnet has no such wallet, so the build stops here while a person sends the SOL.
+                stage('Fund Mainnet Deploy Authority') {
+                    when { expression { env.SOLANA_CLUSTER == 'mainnet' } }
+                    steps {
+                        script {
+                            def authority = readProperties(file: 'target/deploy-authority.properties')
+                            def buildDesc = load '.cd/scripts/build-description.groovy'
+                            def authorityRows = [
+                                meta            : "${env.GIT_COMMIT_SHORT} &middot; ${params.ENVIRONMENT}",
+                                address         : authority.DEPLOY_AUTHORITY_ADDRESS,
+                                sol             : authority.DEPLOY_AUTHORITY_SOL,
+                                sweepDestination: authority.SWEEP_DESTINATION,
+                            ]
+                            currentBuild.description = buildDesc.awaitingFunding(authorityRows)
+
+                            timeout(time: 60, unit: 'MINUTES') {
+                                input(
+                                    message: """Send ${authority.DEPLOY_AUTHORITY_SOL} SOL to the deploy \
+authority on ${ENVIRONMENTS[params.ENVIRONMENT].cluster}, then continue:
+
+    ${authority.DEPLOY_AUTHORITY_ADDRESS}
+
+It signs this build's program deploys and nothing else. Whatever is left over is swept to
+${authority.SWEEP_DESTINATION} when the build finishes.""",
+                                    ok: 'Sent — continue',
+                                    submitterParameter: 'FUNDED_BY'
+                                )
+                            }
+                            echo "Funding confirmed by: ${env.FUNDED_BY}"
+
+                            sh './deployment/deploy-protocol.sh verify-deploy-authority'
+                            currentBuild.description = buildDesc.funded(authorityRows)
+                        }
+                    }
+                }
+
+                stage('Deploy Programs') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh deploy-programs'
+                    }
+                }
+
+                stage('Verify Programs') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh verify-programs'
+                    }
+                }
+
+                stage('Capture Program IDs') {
+                    steps {
+                        script {
+                            def ids = readJSON(text: sh(script: './deployment/program-ids.sh', returnStdout: true))
+                            env.VAULT_PROGRAM_ID          = ids.vault
+                            env.RBAC_PROGRAM_ID           = ids.rbac
+                            env.ORACLE_WRAPPER_PROGRAM_ID = ids.oracle_wrapper
+                            // Shared by the interim and final descriptions so they don't drift by the
+                            // init duration.
+                            env.DEPLOYED_AT = new Date().format("yyyy-MM-dd HH:mm 'UTC'", TimeZone.getTimeZone('UTC'))
+                            echo "vault          : ${ids.vault}"
+                            echo "rbac           : ${ids.rbac}"
+                            echo "oracle_wrapper : ${ids.oracle_wrapper}"
+
+                            // Interim description; Read Addresses replaces it with the full table.
+                            def buildDesc = load '.cd/scripts/build-description.groovy'
+                            currentBuild.description = buildDesc.programIds(
+                                "${env.GIT_COMMIT_SHORT} &middot; deployed ${env.DEPLOYED_AT}")
+                        }
+                    }
+                }
+
+                // The first thing this build puts into K8s. The initialize Job checks these against the interface its own
+                // binary was built against, and taking them from target/idl is what makes that check worth anything: they
+                // are the artifacts the programs now on chain were built from.
+                stage('Publish IDLs') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh publish-idls'
+                        archiveArtifacts artifacts: 'target/idl/rbac.json,target/idl/vault.json', fingerprint: true
+                    }
+                }
+
+                // Generated here rather than by the keygen Job, because the handover of the vault's admin
+                // role needs this key outside the cluster.
+                //
+                // SECURITY: it is the vault's admin until the handover, so anyone who can read this job
+                // can grant any vault instruction to any address.
+                stage('Create RBAC Admin') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh create-rbac-admin'
+                        sh '''
+                            set +x
+                            mkdir -p archive-keys
+                            cp .keys/rbac-admin.json archive-keys/
+                        '''
+                        archiveArtifacts artifacts: 'archive-keys/rbac-admin.json', fingerprint: true
+                        sh 'rm -rf archive-keys'
+                    }
+                }
+
+                // The Job generates the init authority and every persistent role key straight into Secrets in the namespace,
+                // and publishes only their addresses, so no private key ever reaches this agent.
+                stage('Generate Keys (in K8s)') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh generate-keys'
+                    }
+                }
+
+                // Back on the agent, because this is signed by the deploy authority and that key is deliberately not in K8s.
+                // It funds the init authority and the protocol payer at the addresses keygen just published, then
+                // records the first of those in the protocol config as the only key allowed to create a vault.
+                stage('Bootstrap Protocol Config') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh bootstrap-protocol-config'
+                    }
+                }
+
+                // The Job signs with the init authority it holds: the mints and oracles, the vault and its fee escrow, the rbac
+                // binding and the grants, and the resume that opens deposits. Every account it creates is paid for by a key
+                // this agent never sees.
+                stage('Initialize Vault (in K8s)') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh initialize-vault'
+                    }
+                }
+
+                // Where the deployment's accounts are, composed from the namespace and the chain, so it can be an artifact,
+                // a build description and the record a Rebuild deploys against all at once. Public addresses only, which is
+                // what makes the first two safe.
+                stage('Read Addresses') {
+                    steps {
+                        script {
+                            def json = sh(
+                                script: './deployment/protocol-tools.sh protocol-init read-addresses',
+                                returnStdout: true
+                            ).trim()
+                            def addrs = readJSON text: json
+                            env.VAULT_ID = addrs.get('vault-id')?.toString()
+                            if (!env.VAULT_ID?.trim()) {
+                                error('read-addresses published no vault-id, so this build cannot be rebuilt against what it deployed.')
+                            }
+                            writeFile file: 'target/deploy-addresses.json', text: "${json}\n"
+                            archiveArtifacts artifacts: 'target/deploy-addresses.json', fingerprint: true
+
+                            // Set here rather than on success so the addresses survive a later failure.
+                            def buildDesc = load '.cd/scripts/build-description.groovy'
+                            currentBuild.description = buildDesc.fullDeploy(
+                                addrs     : addrs,
+                                meta      : "${env.GIT_COMMIT_SHORT} &middot; deployed ${env.DEPLOYED_AT}",
+                                extraRows : buildDesc.deploySection(
+                                    environment: params.ENVIRONMENT,
+                                    imageTag   : env.IMAGE_TAG),
+                                footer    : "Signing keys are in this environment's K8s secrets, not the artifacts. The protocol payer is the only balance the running services need — monitor it and top it up.")
+                        }
+                    }
+                }
+
+                // The closing three, all back on this agent and all signed by the deploy authority. Their order is
+                // load-bearing: the reset is gated on the upgrade authority, so it has to come before the rotation that gives
+                // that authority away, and the sweep comes last because until both are done this key still has to pay.
+                stage('Reset Init Authority') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh reset-init-authority'
+                    }
+                }
+
+                // After this the programs answer to FINAL_UPGRADE_AUTHORITY and nothing else, so a wrong value there cannot be
+                // put right by re-running the build — only that address can hand the authority on.
+                stage('Rotate Upgrade Authority') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh rotate-upgrade-authority'
+                    }
+                }
+
+                // Only the leftover SOL needs reclaiming here; the key itself dies with the workspace the post
+                // block wipes, whether the build got this far or not.
+                stage('Discard Deploy Authority') {
+                    steps {
+                        sh './deployment/deploy-protocol.sh discard-deploy-authority'
+                        // Past this point the deploy authority owns nothing and holds nothing, so a
+                        // later failure has no wreckage for the post block to reclaim.
+                        script { env.DEPLOY_AUTHORITY_DISCARDED = 'true' }
+                    }
+                }
+
+                // What a Rebuild deploys against, and the last thing the on-chain block does:
+                // a build that failed before here had its programs closed by the reclaim, so an
+                // artifact from one would send a Rebuild at addresses that no longer exist.
+                stage('Record Program IDs') {
+                    steps {
+                        script {
+                            writeFile(
+                                file: 'program-ids.properties',
+                                text: """\
+VAULT_PROGRAM_ID=${env.VAULT_PROGRAM_ID}
+RBAC_PROGRAM_ID=${env.RBAC_PROGRAM_ID}
+ORACLE_WRAPPER_PROGRAM_ID=${env.ORACLE_WRAPPER_PROGRAM_ID}
+VAULT_ID=${env.VAULT_ID}
+PROGRAMS_BUILD_NUMBER=${env.BUILD_NUMBER}
+PREVIOUS_PROGRAM_IDS=${env.PREVIOUS_PROGRAM_IDS}
+""")
+                            archiveArtifacts artifacts: 'program-ids.properties', fingerprint: false
+                        }
+                    }
+                }
+            }
+        }
+
+        // If this stage fails, use the Rebuild button rather than Build Now — a fresh build would
+        // mint a new set of program IDs.
+        stage('Deploy Services') {
+            steps {
+                script {
+                    echo "Deploying services against vault ${env.VAULT_ID}"
+                    def serviceParams = [
+                        string(name: 'ENVIRONMENT', value: params.ENVIRONMENT),
+                        string(name: 'SERVICE',     value: 'all'),
+                        string(name: 'IMAGE_TAG',   value: env.IMAGE_TAG)
+                    ]
+
+                    build(
+                        // Invoke the deploy-services Job that is in the same folder.
+                        job: 'deploy-services',
+                        wait: true,
+                        propagate: true,
+                        parameters: serviceParams
+                    )
+                    echo "Off-chain services deployed successfully."
+                }
+            }
+        }
+
+        stage('Close Previous Programs') {
+            when {
+                expression {
+                    env.SOLANA_CLUSTER != 'mainnet' && env.PREVIOUS_PROGRAM_IDS?.trim()
+                }
+            }
+            steps {
+                script {
+                    // The deployed program ids shouldn't be the ones to close, but just in case filter them out
+                    def deployed = [env.VAULT_PROGRAM_ID, env.RBAC_PROGRAM_ID, env.ORACLE_WRAPPER_PROGRAM_ID]
+                    def toClose = env.PREVIOUS_PROGRAM_IDS.split(',')
+                        .collect { it.trim() }
+                        .findAll { it && !deployed.contains(it) }
+
+                    if (!toClose) {
+                        echo "The environment already ran the program IDs this build deployed — nothing to close."
+                        return
+                    }
+                    env.PROGRAM_IDS_TO_CLOSE = toClose.join(',')
+                    echo "Closing the programs ${params.ENVIRONMENT} ran before this build: ${toClose.join(', ')}"
+
+                    // The rent goes where the deploy sweeps the deploy authority.
+                    env.CLOSE_RECIPIENT = sh(
+                        returnStdout: true,
+                        // Run under bash, not the agent's /bin/sh: common.sh uses arrays and
+                        // locates the repo from BASH_SOURCE.
+                        script: '''#!/usr/bin/env bash
+                                   set -eo pipefail
+                                   source deployment/common.sh
+                                   settings_value "$ENVIRONMENT" .sweepDestination'''
+                    ).trim()
+                    echo "Reclaimed rent goes to ${env.CLOSE_RECIPIENT}"
+
+                    // The status is taken rather than thrown, because the deploy has landed by
+                    // this point — rent left on chain is a stage to re-run rather than a
+                    // deployment to redo.
+                    def status = 1
+                    withCredentials([
+                        file(credentialsId: DEVNET_UPGRADE_AUTH_CREDENTIAL, variable: 'UPGRADE_AUTH_KEY'),
+                    ]) {
+                        status = sh(
+                            returnStatus: true,
+                            script: '''
+                                echo "Closing as $(solana-keygen pubkey "$UPGRADE_AUTH_KEY")"
+                                cargo run -q -p close-programs -- \
+                                    --recipient "$CLOSE_RECIPIENT" \
+                                    --keypair "$UPGRADE_AUTH_KEY" \
+                                    "$PROGRAM_IDS_TO_CLOSE"
+                            '''
+                        )
+                    }
+                    if (status != 0) {
+                        currentBuild.result = 'UNSTABLE'
+                        echo "Not every program in ${env.PROGRAM_IDS_TO_CLOSE} was closed — see the errors above."
+                    }
+                }
+            }
+        }
+
+    } // end stages
+
+    post {
+        success {
+            echo """
+╔══════════════════════════════════════════════════════╗
+║  FULL DEPLOY SUCCESSFUL                              ║
+║  Commit    : ${env.GIT_COMMIT_SHORT?.padRight(40)}║
+║  Image tag : ${env.IMAGE_TAG?.padRight(40)}║
+╚══════════════════════════════════════════════════════╝
+"""
+        }
+        unstable {
+            echo """
+╔══════════════════════════════════════════════════════════════════════╗
+║  DEPLOY LANDED — a post-deploy step needs attention.                  ║
+║                                                                      ║
+║  The environment runs the new program IDs, so nothing needs          ║
+║  re-deploying. Check Close Previous Programs for the failed step.     ║
+╚══════════════════════════════════════════════════════════════════════╝
+"""
+        }
+        failure {
+            echo """
+╔══════════════════════════════════════════════════════════════════════╗
+║  DEPLOY FAILED — check which stage failed above.                     ║
+║                                                                      ║
+║  If it failed before Deploy Services: fix the issue and re-run this  ║
+║  job with Build Now.                                                 ║
+║  If Deploy Services failed: click the Rebuild button on this build   ║
+║  — it skips the on-chain deploy and reuses the program IDs this run  ║
+║  already minted. Do NOT click Build Now, that would mint a new set.  ║
+╚══════════════════════════════════════════════════════════════════════╝
+"""
+        }
+        // A build that dies after Deploy Programs leaves programs on chain whose upgrade authority is the deploy
+        // authority. Create Deploy Authority has already archived that key, so this is not what makes the rent
+        // recoverable — what this adds is the reclaim: it closes those programs and sweeps the key while the build
+        // still has both.
+        //
+        // In `unsuccessful` rather than `failure`, so a build someone aborts mid-deploy is reclaimed too. That also
+        // catches UNSTABLE, hence the flag: past Discard Deploy Authority the key is empty and there is nothing to
+        // reclaim, and a deploy that only failed to close the programs it replaced must not be described as wreckage.
+        unsuccessful {
+            script {
+                if (env.DEPLOY_AUTHORITY_DISCARDED != 'true') {
+                    sh '''
+                        set +x
+                        mkdir -p archive-keys
+                        if [ -f .keys/deploy-authority.json ]; then
+                            cp .keys/deploy-authority.json archive-keys/
+                        fi
+                    '''
+                    if (fileExists('archive-keys/deploy-authority.json')) {
+                        // Run with returnStatus because a failure handler must not fail. It exits 0 only once every
+                        // program is confirmed closed and the key confirmed empty. The program keypairs and the
+                        // sweep destination always exist by the time the deploy authority does.
+                        def authority = readProperties(file: 'target/deploy-authority.properties')
+                        def ids = readJSON(text: sh(script: './deployment/program-ids.sh', returnStdout: true))
+                        def reclaimed = sh(returnStatus: true, script: """
+                            cargo run -q -p close-programs -- \\
+                              --keypair archive-keys/deploy-authority.json \\
+                              --recipient ${authority.SWEEP_DESTINATION} \\
+                              --sweep \\
+                              ${ids.values().join(' ')}
+                        """) == 0
+                        def buildDesc = load '.cd/scripts/build-description.groovy'
+                        if (!reclaimed) {
+                            echo buildDesc.reclaimRetry(authority.SWEEP_DESTINATION, ids.values() as List)
+                        }
+                        currentBuild.description = buildDesc.reclaimDescription(reclaimed)
+
+                        // Kept even when it is empty: a key that could not close everything is the only way back
+                        // to what is left, and one that gave it all back costs nothing to keep and proves it did.
+                        archiveArtifacts artifacts: 'archive-keys/*.json', fingerprint: true
+                    }
+                }
+            }
+        }
+        // Last of all the post conditions, which is what lets the block above reach the keys dir.
+        cleanup {
+            sh 'git restore programs/*/src/lib.rs 2>/dev/null || true'
+            sh 'rm -rf .keys/ keys/ archive-keys/ || true'
+            // The whole directory, not just the keypair since the RPC url has the endpoint's api key
+            sh 'rm -rf ~/.config/solana || true'
+            sh 'rm -f ~/.kube/config || true'
+            cleanWs()
+        }
+    }
+
+} // end pipeline

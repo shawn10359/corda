@@ -1,0 +1,25 @@
+[package]
+name = "squads-creation"
+version = "0.1.0"
+description = "Creates the Squads governance tree and arms its timelocks"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+clap = { workspace = true }
+program-clients = { path = "../../packages/program-clients" }
+serde = { workspace = true }
+solana-common = { path = "../../packages/solana-common", features = ["cli-config"] }
+solana-commitment-config = { workspace = true }
+solana-keypair = { workspace = true }
+solana-rpc-client = { workspace = true }
+solana-signature = { workspace = true }
+squads-file = { path = "../../packages/squads-file" }
+thiserror = { workspace = true }
+tx-sender = { path = "../../packages/tx-sender" }
+
+[dev-dependencies]
+tempfile = { workspace = true }

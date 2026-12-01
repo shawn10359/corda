@@ -1,0 +1,14 @@
+# PR smoke test profile: devnet-registry image, no public ingress, minimal
+# resource requests. Currently unused — deploy-services.sh skips curator-ui in
+# the smoke test (it's a static SPA nothing in verify-deploy.sh exercises) — but
+# kept for parity with the other charts in case that changes.
+#
+# Selected by deploy-curator-ui.sh for `--environment ci`.
+imagePullSecrets:
+  - name: artifactory-pull
+ingress:
+  enabled: false
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi

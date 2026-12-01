@@ -1,0 +1,45 @@
+# Selected by deploy-curator-backend.sh for `--environment devnet-demo`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: nginx-curator
+  host: admin.demo.devnet.corda.xyz
+
+webhookIngress:
+  annotations: {}
+
+config:
+  # Key-less endpoint the browser signs against, reported by /api/curator/config.
+  # Same value corda-rr serves as PUBLIC_SOLANA_RPC_URL.
+  publicSolanaRpcUrl: "https://rachael-w6x1ux-fast-devnet.helius-rpc.com/"
+  # Curator UI's own Privy app id, served by /api/curator/config.
+  privyAppId: "cmvp09d9w00sh0gi9ymqga17s"
+
+
+# Investor-app Privy app id used by the webhook routes to resolve investor DIDs.
+investorPrivy:
+  appId: "cmvp0owj1003h0gjdf23yxo02"
+
+chainlink:
+  enabled: true
+  restUrl: "https://api.testnet-dataengine.chain.link"
+  accessController: "2k3DsgwBoqrnvXKVvd7jX7aptNxdcRBdcd5HkYsGgbrb"
+
+# One hour, because the custody wallet takes a single approval and the curator can give
+# their own — an approved transaction that has not landed within the hour is one nobody
+# is waiting on.
+signing:
+  custodyWallets:
+    # The DFNS wallet curators connect through the browser
+    - address: "CA4CTvwhd78Jc1Le5yifoXpwpNLrs2BrrHqQ3ZCUtJPf"
+      durableNonceTtlMinutes: 60
+
+database:
+  host: corda-protocol-devnet-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

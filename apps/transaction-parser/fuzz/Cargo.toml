@@ -1,0 +1,23 @@
+[package]
+name = "transaction-parser-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+base64 = "0.22.1"
+libfuzzer-sys = "0.4"
+transaction-parser = { path = ".." }
+
+[[bin]]
+name = "parse_serialized"
+path = "fuzz_targets/parse_serialized.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

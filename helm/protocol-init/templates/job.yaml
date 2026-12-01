@@ -1,0 +1,98 @@
+{{- if .Values.job.phase }}
+{{/*
+One run of one phase. The name is unique per run, so a finished Job's pod and
+logs survive alongside the next one until its TTL expires.
+
+`backoffLimit: 0` because every phase is idempotent but not free: a retry that
+the caller cannot see would re-send transactions while the caller is still
+waiting on the first attempt. A failed run is re-run deliberately instead.
+*/}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ required "job.name is required" .Values.job.name }}
+  labels:
+    {{- include "protocol-init.labels" . | nindent 4 }}
+    protocol-init/phase: {{ .Values.job.phase }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.job.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.job.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "protocol-init.labels" . | nindent 8 }}
+        protocol-init/phase: {{ .Values.job.phase }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "protocol-init.phaseName" (list . .Values.job.phase) }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: protocol-init
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/usr/local/bin/protocol-init"]
+          args:
+            - {{ .Values.job.phase }}
+            - --namespace={{ .Release.Namespace }}
+            {{- if ne .Values.job.phase "keygen" }}
+            - --rpc-url=$(SOLANA_RPC_URL)
+            {{- end }}
+            {{- if eq .Values.job.phase "initialize" }}
+            - --config=/etc/protocol-init/settings.json
+            {{- end }}
+            {{- range .Values.job.args }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            # kubectl caches discovery under $HOME, which the read-only root
+            # filesystem would otherwise deny it.
+            - name: HOME
+              value: /tmp
+            {{- if ne .Values.job.phase "keygen" }}
+            {{- include "protocol-common.solanaEndpointEnv" (dict "root" .
+                  "cluster" .Values.solana.cluster)
+                  | nindent 12 }}
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: home
+              mountPath: /tmp
+            {{- if eq .Values.job.phase "initialize" }}
+            - name: settings
+              mountPath: /etc/protocol-init
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: home
+          emptyDir: {}
+        {{- if eq .Values.job.phase "initialize" }}
+        - name: settings
+          configMap:
+            name: {{ include "protocol-init.fullname" . }}-settings
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

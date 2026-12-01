@@ -1,0 +1,47 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/curator-ui
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    memory: 64Mi
+    cpu: 100m
+  limits:
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraEnv: []
+
+# Frontend-only PUBLIC_*/VITE_* config is baked through Dockerfile build args, not Helm.
+# Chain target config comes from curator-backend's /api/curator/config endpoint.
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  # The public hostname, set per environment in values-<env>.yaml. No default: a chart
+  # that renders an ingress without one fails rather than serving an unreachable name.
+  host: ""
+  path: /
+  pathType: Prefix
+  annotations: {}
+  # Standard Ingress `tls` entries. Empty where TLS is terminated in front of the cluster.
+  tls: []

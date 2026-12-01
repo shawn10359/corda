@@ -1,0 +1,70 @@
+# Four replicas: in the preprod load test (PROT-3928), 2 pods were CPU-bound at 500 users
+# (page p95 ~1.5-1.9s); spread over more pods it fell to ~0.1s. The service is stateless,
+# so any pod serves any request. The anti-affinity asks the scheduler to spread the pods
+# across availability zones; the user pool has nodes in uksouth-1, -2 and -3. It is
+# "preferred" rather than "required", so a zone with no room doesn't leave a pod Pending
+# and fail the deploy's helm --wait; the pod lands in a zone that has room instead. The labels
+# are the chart's selector labels: the chart name and the release name that
+# deployment/deploy-*.sh installs it under.
+replicaCount: 4
+
+# The chart sets no resources by default. The CPU request makes the scheduler spread pods by
+# load, and without a memory request Kubernetes would request the full 8Gi limit for each pod.
+# The limit is headroom against a memory leak, in line with the preprod load test.
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    memory: 8Gi
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: topology.kubernetes.io/zone
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: corda-rr
+              app.kubernetes.io/instance: corda-rr
+
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-investor
+  host: app.corda.xyz
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - hosts:
+        - app.corda.xyz
+      secretName: app-corda-xyz-tls
+
+config:
+  publicSolanaRpcUrl: "https://wilie-0up8tu-fast-mainnet.helius-rpc.com/"
+  publicSolanaCluster: "mainnet-beta"
+  sentryDsn: ""
+  publicKycMock: "0"
+  siteUrl: "https://app.corda.xyz"
+  vtokenFactsheetUrl: "/documents/epic-vault-factsheet-2026-10.pdf"
+  # Cookiebot domain group ID, shared with the other hosts the group lists.
+  cookiebotCbid: "8b726388-72ad-4cb7-b707-e51689d7ba9f"
+  # PostHog prod project. Public by design.
+  posthogKey: "phc_yVcYPB3sSDkEbmCcwxSSyPprmQmjJTeQFCd4qnzHGkjH"
+  # "Get notified" on the upcoming-vault cards. Cloudflare Turnstile site key for app.corda.xyz,
+  # public by design. Needs investor-backend's turnstile on with the same widget's secret key.
+  notifyEnabled: "1"
+  publicTurnstileSiteKey: "0x4AAAAAAGDMYG4TKXroh44c"
+  structureTab: "named"
+    
+
+extraEnv:
+  - name: SUMSUB_LEVEL_NAME
+    value: "KYC - Jurisdiction - prod"
+  - name: SUMSUB_COMPANY_LEVEL_NAME
+    value: "KYB Jurisdiction - prod"

@@ -1,0 +1,6 @@
+# Selected by deploy-curator-ui.sh for `--environment devnet-demo`.
+imagePullSecrets:
+  - name: artifactory-pull
+ingress:
+  className: nginx-curator
+  host: admin.demo.devnet.corda.xyz

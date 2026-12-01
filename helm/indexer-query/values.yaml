@@ -1,0 +1,61 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/indexer
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+service:
+  type: ClusterIP
+  port: 8180
+
+resources:
+  requests:
+    memory: 512Mi
+    cpu: 500m
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Which chain this release talks to: devnet, mainnet or localnet. The rpc and websocket urls
+# are built from it, with the api key read from the helius-credentials Secret. Empty instead
+# takes both urls from that Secret's deprecated rpc-url and websocket-url keys.
+solana:
+  cluster: ""
+
+extraEnv: []
+
+# Service-specific JVM flags appended to the shared jvm-common defaults.
+jvm:
+  extraOptions:
+    - -Dconfig.file=/etc/indexer/indexer.conf
+
+indexer:
+  # Read from the protocol-deploy-addresses ConfigMap in the release namespace. Set
+  # here only to render with no cluster to read, which is what the chart check does.
+  vaultProgramId: ""
+  query:
+    queryServerPort: 8180
+
+database:
+  # Set per environment in values-<environment>.yaml. The database name and port are the same
+  # everywhere, so only the host, its TLS mode and the account differ.
+  host: ""
+  # `require` against a managed Postgres; `disable` where the database lives and dies with the
+  # namespace and TLS would protect nothing.
+  sslmode: ""
+  user: ""
+  passwordSecretName: indexer-database
+  passwordSecretKey: password
+

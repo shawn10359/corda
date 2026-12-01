@@ -1,0 +1,106 @@
+# Local-only front door for the curator UI.
+#
+# In every real environment an ingress serves the curator SPA and curator-backend on one
+# host — / to the SPA and /api to the backend — so the SPA's same-origin /api calls reach
+# the backend. Local clusters disable that ingress (no controller, and its host/whitelist
+# make no sense locally), which would leave a single port-forward straight to curator-ui
+# unable to reach /api. This tiny nginx stands in for that ingress so one port-forward to
+# it serves the whole UI. It exists only in the local/CI stack (deployment/test-stack.sh) and
+# is never part of a real deployment — nothing here touches the curator-ui image or chart.
+#
+# Applied with `kubectl apply -n <namespace>`, so the namespace is deliberately unset; the
+# upstream service names resolve within that namespace through the pod's DNS search domain.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: curator-ui-local-proxy
+  labels:
+    app.kubernetes.io/name: curator-ui-local-proxy
+data:
+  nginx.conf: |
+    worker_processes 1;
+    events { worker_connections 256; }
+    http {
+      server {
+        listen 8080;
+
+        location = /healthz {
+          access_log off;
+          default_type text/plain;
+          return 200 "ok\n";
+        }
+
+        # /api to the backend, everything else to the SPA — the same split the real
+        # ingress makes. Both are resolved at startup via the pod's DNS search domain,
+        # and both are always deployed alongside this proxy in the local stack.
+        location /api/ {
+          proxy_pass http://curator-backend-curator-backend:8281;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        location / {
+          proxy_pass http://curator-ui-curator-ui:8080;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: curator-ui-local-proxy
+  labels:
+    app.kubernetes.io/name: curator-ui-local-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: curator-ui-local-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: curator-ui-local-proxy
+    spec:
+      containers:
+        - name: proxy
+          image: nginx:1.27-alpine
+          # The curator-ui image builds on this same base, so a developer who ran
+          # local-build-images.sh already has it cached; never reach out to a registry.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+      volumes:
+        - name: config
+          configMap:
+            name: curator-ui-local-proxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: curator-ui-local-proxy
+  labels:
+    app.kubernetes.io/name: curator-ui-local-proxy
+spec:
+  selector:
+    app.kubernetes.io/name: curator-ui-local-proxy
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -1,0 +1,47 @@
+# PR smoke test (.ci/deployment-smoke-test.sh via deploy-services.sh): pulls the
+# devnet-registry image, but deploys internally into a throwaway namespace — no
+# public ingress (would collide with the live devnet release's), no
+# investorPrivy/sumsub (no creds here), and minimal resource requests so a full
+# second copy of the stack fits alongside the live release.
+#
+# Selected by deploy-curator-backend.sh for `--environment ci`.
+
+solana:
+  cluster: localnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+ingress:
+  enabled: false
+investorPrivy:
+  enabled: false
+sumsub:
+  enabled: false
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+
+signing:
+  # The smoke test signs as soon as it prepares, so any window works, but every custody wallet
+  # needs one.
+  custodyWallets:
+    # deployment/test-principals/curator.json
+    - address: "3WxG3wHtp8XaX6GxLuArvJK7cNRWEfsALJgtwEQBjTeZ"
+      durableNonceTtlMinutes: 60
+    # deployment/test-principals/guardian.json
+    - address: "5pMdTacocBfUNZnhwWGzVGrbgo8vRoYjcwrQ9ky5BZ4R"
+      durableNonceTtlMinutes: 60
+  # The 1-of-1 multisig helm/protocol-init/values-ci.yaml routes lift_emergency_stop to, which
+  # the smoke test proposes on with deployment/test-principals/operator.json.
+  squads:
+    - multisig: "6uqoQgAjV6Kq8o7fDVkrpWCnvpv3kuVfCcdYeT5rZtGj"
+      vaultIndex: 0
+      proposer: "9XFddF3gkee1EZvDUixFRBoVLAZbNqzVxAVAcvaFPMU7"
+
+# The Postgres deployment/test-stack.sh installs alongside, in this namespace — a bare service
+# name, resolved through the pod's own search domain.
+database:
+  host: test-postgres
+  sslmode: disable
+  user: indexer

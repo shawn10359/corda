@@ -1,0 +1,66 @@
+# Selected by deploy-curator-backend.sh for `--environment devnet-devtest`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.devtest.devnet.corda.xyz
+
+webhookIngress:
+  annotations: {}
+
+config:
+  # Key-less endpoint the browser signs against, reported by /api/curator/config.
+  # Same value corda-rr serves as PUBLIC_SOLANA_RPC_URL.
+  publicSolanaRpcUrl: "https://rachael-w6x1ux-fast-devnet.helius-rpc.com/"
+  # Curator UI's own Privy app id, served by /api/curator/config.
+  privyAppId: "cmvp07mjq01b10glavyyt58w8"
+  # PostHog project shared by devtest and UAT. Public by design.
+  posthogKey: "phc_CfqqJc4eR2rMK2ACvQHSRgazj3RBK7d6XQrgFFoquEPK"
+  # Must match corda-rr's values-devnet-devtest.yaml.
+  testCutoffIntervalMinutes: 15
+
+
+# Investor-app Privy app id used by the webhook routes to resolve investor DIDs.
+investorPrivy:
+  appId: "cmvl3h5m0013o0hl5gzep4dus"
+
+# devtest's own registration in the Corda Foundation SEZC tenant. It must register
+# https://admin.devtest.devnet.corda.xyz/api/auth/callback on the Web platform, and
+# the client secret comes from the curator-backend-entra Secret (key: clientSecret).
+entra:
+  enabled: true
+  tenantId: "0dec084a-1092-4c7c-940e-c4f7eff76b4f"
+  clientId: "753037db-55ee-4fe5-8be8-73fbe29c0333"
+
+# Every wallet in this environment's DFNS org signs 1-of-N, so each window is an hour: an
+# approved transaction that has not landed within the hour is one nobody is waiting on.
+signing:
+  custodyWallets:
+    # Curators1
+    - address: "5Rdv7wksU9fy1wNphCSxyUtP19HQMDnS7V1GtBJGjtAB"
+      durableNonceTtlMinutes: 60
+    # Curators2
+    - address: "DujJ9GSZDWR2Edx2AKwd4Dk1b8P1EDw1MCgjzbQi1FGC"
+      durableNonceTtlMinutes: 60
+    # Compliance2
+    - address: "GxSfCnSuVqxc6XnsLBxXmQd6bXVxmtkczrE9jLQi7FFv"
+      durableNonceTtlMinutes: 60
+    # Compliance3
+    - address: "6WA9otfYDcLYrJF51jPzTYMQ1yfmX9daVTrg6m4uvYDv"
+      durableNonceTtlMinutes: 60
+    # Guardians1
+    - address: "Fz9o2a22Np92Uekcv3mLKnqYhdhM7aRyqmuMFMXd7G9a"
+      durableNonceTtlMinutes: 60
+    # The DFNS wallet curators connect through the browser
+    - address: "FCVNDadRR32YFr43UFZcrtShMWkmz5i2UqE7isaC67zE"
+      durableNonceTtlMinutes: 60
+
+database:
+  host: corda-protocol-devtest-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

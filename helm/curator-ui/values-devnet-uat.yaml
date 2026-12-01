@@ -1,0 +1,8 @@
+# ─── UAT environment ──────────────────────────────────────────────────────────
+# Selected by deploy-curator-ui.sh for `--environment devnet-uat`.
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.uat.devnet.corda.xyz

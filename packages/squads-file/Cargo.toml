@@ -1,0 +1,17 @@
+[package]
+name = "squads-file"
+version = "0.1.0"
+description = "The squads file squads-creation writes, listing each squad it created"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+derive_more = { workspace = true, features = ["from"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_with = { workspace = true }
+solana-common = { path = "../solana-common" }
+solana-signature = { workspace = true }

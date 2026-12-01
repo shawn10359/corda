@@ -1,0 +1,58 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/chainlink-watcher
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    memory: 128Mi
+    cpu: 100m
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraEnv: []
+
+watcher:
+  # Which of the vault's two oracles this release watches. The watcher reads that oracle's
+  # wrapper, and the feed the wrapper accepts, from the vault account on chain.
+  oracle: vtoken
+  # Read from the protocol-deploy-addresses ConfigMap in the release namespace. Set
+  # here only to render with no cluster to read, which is what the chart check does.
+  vaultProgramId: ""
+  vaultId: ""
+  network: devnet
+  verbose: false
+
+# Chainlink Data Streams credentials. Shared with curator-backend, which holds the
+# same account for its on-demand refresh.
+chainlink:
+  secretName: curator-backend-chainlink
+  apiKeyKey: apiKey
+  apiSecretKey: apiSecret
+
+# The key that signs and pays for every report push. The wrapper takes any funded
+# signer — the push instruction has no admin constraint — so this is the protocol
+# payer rather than a wrapper admin.
+signing:
+  secretName: protocol-payer
+  key: payer.json
+
+# Which chain this release talks to: devnet, mainnet or localnet. The rpc and websocket urls
+# are built from it, with the api key read from the helius-credentials Secret. Empty instead
+# takes both urls from that Secret's deprecated rpc-url and websocket-url keys.
+solana:
+  cluster: ""

@@ -1,0 +1,256 @@
+// ============================================================================
+// Corda Protocol — Services Deploy Pipeline
+//
+// ── WHAT THIS PIPELINE DOES ──────────────────────────────────────────────────
+//   On-demand deploy of any service Helm chart to AKS. Select a SERVICE, supply
+//   IMAGE_TAG and run. Infra provisioning (AKS, PostgreSQL, secrets) is
+//   Terraform's job, not this pipeline's.
+//
+// ── SERVICES ──────────────────────────────────────────────────────────────────
+//   investor-records — applies the investor records schema; skipped where there is no database
+//   indexer          — indexer-ingest + indexer-query
+//   investor-gateway — investor gateway
+//   investor-ui      — investor UI (corda-rr)
+//   investor-backend — investor backend API
+//   curator-backend  — curator backend API
+//   curator-ui       — curator frontend
+//   chainlink-watcher — pushes Data Streams reports into an oracle wrapper
+//   all              — deploys all services above in order
+//
+// ── HOW A SERVICE IS DEPLOYED ─────────────────────────────────────────────────
+//   Every stage below calls deployment/deploy-services.sh, which assembles the flags
+//   each deployment/deploy-<service>.sh takes. The per-PR smoke test calls the same
+//   script for the same services against a throwaway stack, so a flag added for one
+//   reaches the other — see deployment/test-stack.sh. Values that differ per
+//   environment (the database, the ingress hostname, whether there is a public
+//   ingress at all) live in each chart's values-<env>.yaml. The credentials this
+//   job holds reach that script as env vars, so none lands on a command line.
+//
+// ── IMAGE FLOW ────────────────────────────────────────────────────────────────
+//   CI publishes to Artifactory (protocol-deployment-devnet.software.r3.com).
+//   AKS pulls directly from Artifactory using the artifactory-pull K8s secret.
+//   This pipeline is loaded from main; helm/ and scripts/ are checked out at the
+//   commit IMAGE_TAG ends in, so a chart change deploys from its own branch.
+//
+// ============================================================================
+
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.KubernetesCluster
+import com.r3.build.enums.BuildEnvironment
+
+// build-solana includes az-cli + helm + kubectl — no Docker sidecar needed.
+KubernetesAgent k8s = new KubernetesAgent(
+    BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+    KubernetesCluster.JenkinsAgents,
+    1,
+    // Same image as the CI pipeline
+    'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+
+// A folder lists only those environments it has access to.
+ENVIRONMENTS_BY_FOLDER = [
+    'Corda-Protocol': [
+        'devnet-demo'    : 'devnet',
+        'devnet-devtest' : 'devtest',
+        'devnet-uat'     : 'uat',
+        'mainnet-preprod': 'preprod',
+    ],
+    'corda-protocol-prod': [
+        'mainnet-prod'   : 'prod',
+    ],
+]
+
+JOB_FOLDER = env.JOB_NAME.contains('/') ? env.JOB_NAME.substring(0, env.JOB_NAME.lastIndexOf('/')) : ''
+ENVIRONMENTS = ENVIRONMENTS_BY_FOLDER[JOB_FOLDER]
+if (ENVIRONMENTS == null) {
+    error("Jenkins folder '${JOB_FOLDER}' has no environments to deploy; add it to ENVIRONMENTS_BY_FOLDER.")
+}
+
+// Whether a stage's service is the one SERVICE names, or SERVICE names them all.
+boolean deploys(String service) {
+    params.SERVICE == service || params.SERVICE == 'all'
+}
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ENVIRONMENTS.keySet() as List,
+            description: 'Target environment to deploy to.'
+        )
+        choice(
+            name: 'SERVICE',
+            choices: ['indexer', 'investor-gateway', 'investor-ui', 'investor-backend', 'curator-backend', 'curator-ui', 'chainlink-watcher', 'investor-records', 'all'],
+            description: 'Which service to deploy. "all" deploys every service in order.'
+        )
+        string(
+            name: 'IMAGE_TAG',
+            defaultValue: '',
+            description: 'Image tag to deploy (e.g. 0.1.239-3befaae). Find from Solana/corda-protocol-mvp/main latest build on Jenkins.'
+        )
+    }
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Validate Params') {
+            steps {
+                script {
+                    if (!params.IMAGE_TAG?.trim()) {
+                        error('IMAGE_TAG is required. Find the tag from Solana/corda-protocol-mvp/main latest build on Jenkins.')
+                    }
+
+                    // Read by deployment/deploy-services.sh and deployment/params/ under these names.
+                    env.NAMESPACE      = "corda-protocol-${ENVIRONMENTS[params.ENVIRONMENT]}"
+                    env.DEPLOY_TAG     = params.IMAGE_TAG.trim()
+                    env.IMAGE_TAG      = env.DEPLOY_TAG
+
+                    // Every tag ends with GIT_COMMIT.take(7) — BUILD_VERSION in .ci/Jenkinsfile.
+                    env.CHART_COMMIT = env.DEPLOY_TAG.substring(env.DEPLOY_TAG.lastIndexOf('-') + 1)
+                    if (!(env.CHART_COMMIT ==~ /[0-9a-f]{7,40}/)) {
+                        error("IMAGE_TAG '${env.DEPLOY_TAG}' does not end in a commit sha, so the charts to deploy cannot be determined.")
+                    }
+                    currentBuild.displayName = "${params.ENVIRONMENT} — ${params.SERVICE}:${env.DEPLOY_TAG}"
+                    currentBuild.description = "env=${params.ENVIRONMENT} service=${params.SERVICE} image=${env.DEPLOY_TAG} charts=${env.CHART_COMMIT}"
+                }
+            }
+        }
+
+        stage('Checkout Charts') {
+            steps {
+                // `checkout`, not `sh 'git fetch'`: the repo is private and the clone
+                // credential is not in a later shell's environment.
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: env.CHART_COMMIT]],
+                    extensions: [[$class: 'CleanBeforeCheckout']],
+                    userRemoteConfigs: [[
+                        url: 'https://github.com/corda/corda-protocol-mvp.git',
+                        credentialsId: 'corda-jenkins-ci02',
+                    ]],
+                ])
+                sh 'echo "charts and scripts from $(git rev-parse --short HEAD)"'
+            }
+        }
+
+        stage('Kubeconfig Setup') {
+            steps {
+                withCredentials([
+                    string(credentialsId: "${ENVIRONMENTS[params.ENVIRONMENT]}-kubeconfig", variable: 'KUBECONFIG_CONTENT'),
+                ]) {
+                    sh '''
+                        set +x
+                        mkdir -p ~/.kube
+                        # The kubeconfig credential is either raw YAML or base64-encoded. Base64 avoids Jenkins'
+                        # single-line Secret-text field flattening YAML newlines into spaces.
+                        # Raw YAML starts with "apiVersion"; base64 never does.
+                        if printf '%s' "$KUBECONFIG_CONTENT" | head -c 32 | grep -q apiVersion; then
+                            printf '%s' "$KUBECONFIG_CONTENT" > ~/.kube/config
+                        else
+                            printf '%s' "$KUBECONFIG_CONTENT" | base64 -d > ~/.kube/config
+                        fi
+                        chmod 600 ~/.kube/config
+                        set -x
+                        # Namespaced on purpose: prod's jenkins-deployer is bound to its own namespace only and
+                        # cannot list nodes, which are cluster-scoped.
+                        kubectl -n "$NAMESPACE" get serviceaccount default -o name
+                    '''
+                }
+            }
+        }
+
+        // Before the backends, which will read the schema.
+        stage('Migrate Investor Records') {
+            when { expression { deploys('investor-records') } }
+            steps {
+                sh './deployment/deploy-services.sh investor-records'
+            }
+        }
+
+        stage('Deploy Indexer Ingest') {
+            when { expression { deploys('indexer') } }
+            steps {
+                sh './deployment/deploy-services.sh indexer-ingest'
+            }
+        }
+
+        stage('Deploy Indexer Query') {
+            when { expression { deploys('indexer') } }
+            steps {
+                sh './deployment/deploy-services.sh indexer-query'
+            }
+        }
+
+        stage('Deploy Investor Gateway') {
+            when { expression { deploys('investor-gateway') } }
+            steps {
+                sh './deployment/deploy-services.sh investor-gateway'
+            }
+        }
+
+        stage('Deploy Investor Backend') {
+            when { expression { deploys('investor-backend') } }
+            steps {
+                sh './deployment/deploy-services.sh investor-backend'
+            }
+        }
+
+        // investor-ui (corda-rr) fetches /v1/config from investor-backend on startup,
+        // so investor-backend must be ready before investor-ui is deployed.
+        stage('Deploy Investor UI') {
+            when { expression { deploys('investor-ui') } }
+            steps {
+                sh './deployment/deploy-services.sh investor-ui'
+            }
+        }
+
+        stage('Deploy Curator Backend') {
+            when { expression { deploys('curator-backend') } }
+            steps {
+                sh './deployment/deploy-services.sh curator-backend'
+            }
+        }
+
+        stage('Deploy Curator UI') {
+            when { expression { deploys('curator-ui') } }
+            steps {
+                sh './deployment/deploy-services.sh curator-ui'
+            }
+        }
+
+        stage('Deploy Chainlink Watcher') {
+            when { expression { deploys('chainlink-watcher') } }
+            steps {
+                sh './deployment/deploy-services.sh chainlink-watcher'
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo "Deploy failed — to rollback run: helm -n ${env.NAMESPACE} rollback <release-name>"
+        }
+        always {
+            sh 'rm -f ~/.kube/config || true'
+        }
+    }
+}

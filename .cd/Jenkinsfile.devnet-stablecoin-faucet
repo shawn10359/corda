@@ -1,0 +1,167 @@
+// ============================================================================
+// Corda Protocol — Devnet Stablecoin Faucet
+//
+// Manual trigger only. Mints the devnet stablecoin to any wallet, creating the wallet's token
+// account if it has none. The devnet-upgrade-authority credential holds the mint's mint
+// authority, so each run mints new supply rather than drawing down a balance, and the same key
+// pays the fees.
+// ============================================================================
+
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.KubernetesCluster
+import com.r3.build.enums.BuildEnvironment
+
+KubernetesAgent k8s = new KubernetesAgent(
+    BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+    KubernetesCluster.JenkinsAgents,
+    1,
+    // Same image as the CI pipeline
+    'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+
+def solanaExplorerRow(label, addr) {
+    def url = "https://explorer.solana.com/address/${addr}?cluster=devnet"
+    return "<tr><td><b>${label}</b></td><td><code><a href=\"${url}\">${addr}</a></code></td></tr>"
+}
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    parameters {
+        string(
+            name: 'WALLET_ADDRESS',
+            defaultValue: '',
+            description: 'Recipient wallet address (base58) — the actual wallet, not a token account. Its stablecoin token account is derived automatically and created if missing.'
+        )
+        string(
+            name: 'STABLECOIN_MINT',
+            defaultValue: 'EQMKaXL8b2vyh8j7pngEgXv4JxcScJAF4TH4xR6cxgSf',
+            description: 'Token mint to mint from. Defaults to the stablecoin the devnet environments run on. The wallet in devnet-upgrade-authority must be its mint authority.'
+        )
+        string(
+            name: 'AMOUNT',
+            defaultValue: '1000',
+            description: 'Amount of stablecoin to mint (in UI units).'
+        )
+    }
+
+    options {
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Validate Input') {
+            steps {
+                script {
+                    if (!params.WALLET_ADDRESS?.trim()) {
+                        error('WALLET_ADDRESS is required.')
+                    }
+                    // base58 pubkeys are 32-44 chars, no 0/O/I/l
+                    if (!(params.WALLET_ADDRESS ==~ /^[1-9A-HJ-NP-Za-km-z]{32,44}$/)) {
+                        error("WALLET_ADDRESS '${params.WALLET_ADDRESS}' is not a valid base58 address.")
+                    }
+                    if (!(params.AMOUNT ==~ /^[0-9]+(\.[0-9]+)?$/)) {
+                        error("AMOUNT '${params.AMOUNT}' is not a valid number.")
+                    }
+                    if (!(params.STABLECOIN_MINT ==~ /^[1-9A-HJ-NP-Za-km-z]{32,44}$/)) {
+                        error("STABLECOIN_MINT '${params.STABLECOIN_MINT}' is not a valid base58 address.")
+                    }
+
+                    currentBuild.description = """<h2>Devnet stablecoin mint</h2>
+<table>
+${solanaExplorerRow('Stablecoin Mint', params.STABLECOIN_MINT)}
+${solanaExplorerRow('Recipient', params.WALLET_ADDRESS)}
+<tr><td><b>Amount</b></td><td><code>${params.AMOUNT}</code></td></tr>
+</table>"""
+                }
+            }
+        }
+
+        // The keypair is copied to a relative path because the Solana CLI fails on absolute paths
+        // with spaces.
+        stage('Resolve Mint Authority') {
+            steps {
+                script {
+                    withCredentials([file(
+                        credentialsId: 'devnet-upgrade-authority',
+                        variable: 'MINT_AUTHORITY_SRC'
+                    )]) {
+                        sh '''
+                            mkdir -p .keys/devnet
+                            cp "$MINT_AUTHORITY_SRC" .keys/devnet/mint-authority.json
+                        '''
+                    }
+                    env.MINT_AUTHORITY_PUBKEY = sh(
+                        script: 'solana-keygen pubkey .keys/devnet/mint-authority.json',
+                        returnStdout: true
+                    ).trim()
+                    echo "Mint authority (also the fee payer) : ${env.MINT_AUTHORITY_PUBKEY}"
+                }
+            }
+        }
+
+        stage('Mint Stablecoin') {
+            steps {
+                withEnv([
+                    "STABLECOIN_MINT=${params.STABLECOIN_MINT}",
+                    "WALLET_ADDRESS=${params.WALLET_ADDRESS}",
+                    "AMOUNT=${params.AMOUNT}"
+                ]) {
+                    sh '''
+                        # spl-token mint takes a token account, not a wallet, so derive the
+                        # wallet's associated token account. --token with --owner prints it only
+                        # under --verbose.
+                        ATA=$(spl-token address \
+                            --token "$STABLECOIN_MINT" \
+                            --owner "$WALLET_ADDRESS" \
+                            --verbose \
+                            --url devnet \
+                            | awk '/Associated token address/ { print $NF }')
+                        echo "Recipient ATA: $ATA"
+
+                        # Fails when the account already exists, which is fine.
+                        spl-token create-account "$STABLECOIN_MINT" \
+                            --owner "$WALLET_ADDRESS" \
+                            --fee-payer .keys/devnet/mint-authority.json \
+                            --url devnet || true
+
+                        spl-token mint "$STABLECOIN_MINT" "$AMOUNT" "$ATA" \
+                            --mint-authority .keys/devnet/mint-authority.json \
+                            --fee-payer .keys/devnet/mint-authority.json \
+                            --url devnet
+                    '''
+                }
+            }
+        }
+
+    } // end stages
+
+    post {
+        always {
+            sh 'rm -rf .keys/ || true'
+            cleanWs()
+        }
+        success {
+            echo "Minted ${params.AMOUNT} of ${params.STABLECOIN_MINT} to ${params.WALLET_ADDRESS}."
+        }
+        failure {
+            echo 'Stablecoin mint failed — check logs above.'
+        }
+    }
+
+} // end pipeline

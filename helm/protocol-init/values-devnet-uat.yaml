@@ -1,0 +1,94 @@
+# Selected by deploy-protocol.sh for `ENVIRONMENT=devnet-uat`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+initialize:
+  # The keypair in deployment/test-principals, so a second vault on these program ids can
+  # be created by anyone who needs one. A mainnet deployment names an address of its own.
+  initAuthority: "AokSwM7z3koatviZ1AxRU8mGT95WE25AqvUz4gnhQ9K3"
+  upgradeAuthority: "UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx"
+  # The wallet the pipeline funds the deploy from, so what it did not spend returns there.
+  sweepDestination: "UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx"
+  vault:
+    # The devnet stablecoin these deployments take deposits in.
+    stablecoinMint: "EQMKaXL8b2vyh8j7pngEgXv4JxcScJAF4TH4xR6cxgSf"
+
+    vtokenName: "Corda Equity Premium Income"
+    vtokenSymbol: "EPIC"
+    vtokenUri: "https://app.uat.devnet.corda.xyz/metadata/epic.json"
+
+    initialConfig:
+      # Soft-launch fees (PROT-3226): mint free, 40 bps on redemption.
+      entryFeeBps: 0
+      exitFeeBps: 40
+      priceToleranceBps: 100
+      # 1000 USDC. Atomic units, so 6 decimals.
+      minInvestment: 1000000000
+      # The two parties outside the deployment. Keypairs in deployment/test-principals, so anyone
+      # who needs to move what collects in their token accounts can; a mainnet deployment names
+      # addresses of its own here instead.
+      feeRecipientOwner: "2fFVWof7Venf3F9CTaM32kRxLpKb8npU7wNzUzSRpmCz"
+      offrampDestinationOwner: "643TNoBZTMQqXAuXKiX4vgMYeERJpsUugQXexiZ2LsSS"
+
+      vtokenOracle:
+        mode: chainlinkcache
+        # About 64 days, after which deposits and redemptions fail on a stale price until the
+        # wrapper admin posts a fresh one.
+        stalenessThresholdSeconds: 5529600
+        feedId: "0x000941eceeadf6d9c85350b4dca263ca4c601a9a69b6b9bea68a6ba2d540bbbc"
+      stablecoinOracle:
+        mode: pyth
+        # About 5 minutes, should be plenty for an oracle updated every few seconds
+        stalenessThresholdSeconds: 300
+        # Pyth devnet feed for USDC/USD
+        feedId: "eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"
+        sourceAccount: "Dpw1EAVrSB1ibxiDQyTAW6Zip3J4Btk2x4SgApQCeFbX"
+
+  # The DFNS wallets for the non-squads authorities, plus the wallet curators connect through
+  # the browser for the rest.
+  # TODO: Add the squads authorities to this environment
+  custodiedSigners:
+    # Curators1
+    transfer_to_tokenizer:
+      address: 3JMBduSUyBjsXQzsw43s2szSBUkBaizaaLmLUghg4TJW
+    discard_deposit_snapshot:
+      address: 3JMBduSUyBjsXQzsw43s2szSBUkBaizaaLmLUghg4TJW
+    # Curators2
+    settle_investment:
+      address: 93cF4diD29aYhrwmBMPf7YQJWmHEygTmnvrMV3ZB5U52
+    reject_investment:
+      address: 93cF4diD29aYhrwmBMPf7YQJWmHEygTmnvrMV3ZB5U52
+    create_deposit_snapshot:
+      address: 93cF4diD29aYhrwmBMPf7YQJWmHEygTmnvrMV3ZB5U52
+    add_to_deposit_snapshot:
+      address: 93cF4diD29aYhrwmBMPf7YQJWmHEygTmnvrMV3ZB5U52
+    seal_deposit_snapshot:
+      address: 93cF4diD29aYhrwmBMPf7YQJWmHEygTmnvrMV3ZB5U52
+    # Compliance2
+    freeze_vtoken_account:
+      address: As1y2hxuh98MEtUGtLPQm5PFRRjhCifPsTZvKbQhSR6Y
+    # Compliance3
+    thaw_vtoken_account:
+      address: 92XieHW7etQYcURkdqvQLwAKmimc928FqhoFMs6QfqBW
+    # Guardians1
+    engage_emergency_stop:
+      address: 5BzbuG35YoSQqPi6MEC2feRTG2exvTwyANdk7AfV5nNH
+    # The DFNS wallet curators connect through the browser
+    pause:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv
+    resume:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv
+    update_vault_config:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv
+    set_deposit_snapshot_totals:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv
+    settle_from_deposit_snapshot:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv
+    finalize_deposit_snapshot:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv
+    lift_emergency_stop:
+      address: Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv

@@ -1,0 +1,11 @@
+[package]
+name = "retry-prompt"
+version = "0.1.0"
+description = "Asks the person running a script to retry a failed step, until it succeeds or they choose to stop"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+dialoguer = { workspace = true }

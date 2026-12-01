@@ -1,0 +1,79 @@
+# ─── UAT environment ──────────────────────────────────────────────────────────
+# DNS: admin.uat.devnet.corda.xyz (CNAME → curator-uat.uksouth.cloudapp.azure.com)
+# Cloudflare proxy mode — TLS terminated at Cloudflare edge, HTTP to traefik.
+# Selected by deploy-curator-backend.sh for `--environment devnet-uat`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.uat.devnet.corda.xyz
+
+webhookIngress:
+  annotations: {}
+
+config:
+  # Key-less endpoint the browser signs against, reported by /api/curator/config.
+  # Same value corda-rr serves as PUBLIC_SOLANA_RPC_URL.
+  publicSolanaRpcUrl: "https://rachael-w6x1ux-fast-devnet.helius-rpc.com/"
+  privyAppId: "cmvp0apuu00bl0glbvb2ckaa5"
+  # PostHog project shared by devtest and UAT. Public by design.
+  posthogKey: "phc_CfqqJc4eR2rMK2ACvQHSRgazj3RBK7d6XQrgFFoquEPK"
+  # Must match corda-rr's values-devnet-uat.yaml.
+  testCutoffIntervalMinutes: 15
+
+
+investorPrivy:
+  appId: "cmvl56htb00820hl81n1l00dc"
+
+# Entra registration `app-protocol-devnet-uat` in the Corda Foundation SEZC tenant.
+# The five app roles are assigned to protocol-devnet-uat-{admin,authority,curator,
+# support,viewer} groups, so membership is managed in Entra and the role names here
+# stay the same in every environment. redirectUri derives from ingress.host, and the
+# registered value is https://admin.uat.devnet.corda.xyz/api/auth/callback.
+# The client secret lives in the curator-backend-entra Secret (key: clientSecret).
+entra:
+  enabled: true
+  tenantId: "0dec084a-1092-4c7c-940e-c4f7eff76b4f"
+  clientId: "0ce70565-503e-4cda-88dd-08c459f6adfc"
+
+# Data Streams testnet engine, matching devnet-uat's Solana cluster. The access controller
+# is Chainlink's own on devnet. Credentials live in the curator-backend-chainlink
+# Secret (keys: apiKey, apiSecret).
+chainlink:
+  enabled: true
+  restUrl: "https://api.testnet-dataengine.chain.link"
+  accessController: "2k3DsgwBoqrnvXKVvd7jX7aptNxdcRBdcd5HkYsGgbrb"
+
+# Each window is sized to the approval threshold behind its wallet: 1-of-N signs while the
+# caller waits, 2-of-N needs a second approver reached, 3-of-N a third. Provisional — the
+# thresholds are settled, the turnarounds they imply are not.
+signing:
+  custodyWallets:
+    # Curators1
+    - address: "3JMBduSUyBjsXQzsw43s2szSBUkBaizaaLmLUghg4TJW"
+      durableNonceTtlMinutes: 60
+    # Curators2
+    - address: "93cF4diD29aYhrwmBMPf7YQJWmHEygTmnvrMV3ZB5U52"
+      durableNonceTtlMinutes: 240
+    # Compliance2
+    - address: "As1y2hxuh98MEtUGtLPQm5PFRRjhCifPsTZvKbQhSR6Y"
+      durableNonceTtlMinutes: 240
+    # Compliance3
+    - address: "92XieHW7etQYcURkdqvQLwAKmimc928FqhoFMs6QfqBW"
+      durableNonceTtlMinutes: 720
+    # Guardians1
+    - address: "5BzbuG35YoSQqPi6MEC2feRTG2exvTwyANdk7AfV5nNH"
+      durableNonceTtlMinutes: 60
+    # The DFNS wallet curators connect through the browser
+    - address: "Bof4ZvyXm3WNPDhNSUtd5vQ4jdcA4ynktdEM1DEDKWdv"
+      durableNonceTtlMinutes: 60
+
+database:
+  host: corda-protocol-uat-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

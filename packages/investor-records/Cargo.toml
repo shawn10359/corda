@@ -1,0 +1,26 @@
+[package]
+name = "investor-records"
+version = "0.1.0"
+edition = "2021"
+description = "Typed access to the investor records database, shared by investor-backend and curator-backend."
+
+[lints]
+workspace = true
+
+[features]
+testing = ["dep:testcontainers", "dep:testcontainers-modules"]
+
+[dependencies]
+bff-core = { path = "../bff-core" }
+bs58 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, features = ["json"] }
+testcontainers = { workspace = true, optional = true }
+testcontainers-modules = { workspace = true, optional = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+investor-records = { path = ".", features = ["testing"] }

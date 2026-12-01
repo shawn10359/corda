@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "test-validator.fullname" . }}
+  labels:
+    {{- include "test-validator.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.rpcPort }}
+      targetPort: rpc
+      protocol: TCP
+      name: rpc
+    - port: {{ .Values.service.wsPort }}
+      targetPort: ws
+      protocol: TCP
+      name: ws
+  selector:
+    {{- include "test-validator.selectorLabels" . | nindent 4 }}

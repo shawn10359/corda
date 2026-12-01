@@ -1,0 +1,55 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-investor
+  host: app.preprod.mainnet.corda.xyz
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - hosts:
+        - app.preprod.mainnet.corda.xyz
+      secretName: preprod-mainnet-investor-tls
+
+config:
+  publicSolanaRpcUrl: "https://wilie-0up8tu-fast-mainnet.helius-rpc.com/"
+  publicSolanaCluster: "mainnet-beta"
+  sentryDsn: ""
+  publicKycMock: "0"
+  siteUrl: "https://app.preprod.mainnet.corda.xyz"
+  vtokenFactsheetUrl: "/documents/epic-vault-factsheet-2026-10.pdf"
+  # Cookiebot domain group ID, shared with the other hosts the group lists.
+  cookiebotCbid: "8b726388-72ad-4cb7-b707-e51689d7ba9f"
+  # Multiliquid redeem link (PROT-3664). Off until public launch.
+  multiliquidEnabled: "0"
+  # Loopscale vault link (PROT-3682). Off until the vault is live on Loopscale.
+  loopscaleEnabled: "0"
+
+extraEnv:
+  - name: SUMSUB_LEVEL_NAME
+    value: "KYC - Jurisdiction - preprod"
+  # Business verification (Sumsub KYB): a company cannot be created under the
+  # individual level above.
+  - name: SUMSUB_COMPANY_LEVEL_NAME
+    value: "KYB Jurisdiction - preprod"
+  # The off-chain token metadata (/metadata/epic.json) must match the preprod
+  # mint's on-chain name and symbol in helm/protocol-init/values-mainnet-preprod.yaml.
+  - name: EPIC_TOKEN_NAME
+    value: "EPIC Preprod"
+  - name: EPIC_TOKEN_SYMBOL
+    value: "pEPIC"
+
+# The chart sets no resources by default. The CPU request makes the scheduler spread pods by
+# load, and without a memory request Kubernetes would request the full 8Gi limit for each pod.
+# The limit is headroom against a memory leak, in line with the preprod load test.
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    memory: 8Gi
+
+replicaCount: 4

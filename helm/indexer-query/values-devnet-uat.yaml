@@ -1,0 +1,20 @@
+# ─── UAT environment ──────────────────────────────────────────────────────────
+# Selected by deploy-indexer-query.sh for --environment uat.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+database:
+  host: corda-protocol-uat-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

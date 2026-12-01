@@ -1,0 +1,17 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+database:
+  host: corda-protocol-prod-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+# In line with the preprod load test (PROT-3928), where indexer-query was OOMKilled at 512Mi
+# and held ~1.2Gi at 500 users. The heap is a share of this limit (MaxRAMPercentage), so the
+# limit also sets the heap size. Requests stay at the chart defaults.
+resources:
+  limits:
+    memory: 4Gi

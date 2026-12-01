@@ -1,0 +1,28 @@
+[package]
+name = "rbac-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+anchor-lang = { workspace = true }
+anchor-spl = { workspace = true }
+bincode = { workspace = true }
+bytemuck = { workspace = true }
+derive_more = { workspace = true }
+litesvm-token = { workspace = true }
+pretty_assertions = { workspace = true }
+protocol-setup = { path = "../protocol-setup" }
+rand = { workspace = true }
+rstest = { workspace = true }
+solana-hash = { workspace = true }
+solana-instructions-sysvar = { workspace = true }
+solana-nonce = { workspace = true }
+solana-transaction-error = { workspace = true }
+spl-token = { workspace = true }
+test-support = { path = "../test-support", features = ["vault", "rbac", "oracle_wrapper"] }
+vault-core = { path = "../vault-core" }
+walkdir = { workspace = true }

@@ -1,0 +1,21 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+privy:
+  appId: "cmvp05ggm02ii0hk0vdvypesi"
+
+database:
+  host: corda-protocol-preprod-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+# Headroom against a memory leak, in line with the preprod load test (PROT-3928). Requests
+# stay at the chart defaults, so this changes no scheduling, only when a pod is OOMKilled.
+resources:
+  limits:
+    memory: 8Gi
+
+replicaCount: 2

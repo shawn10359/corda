@@ -1,0 +1,83 @@
+[package]
+name = "investor-backend"
+version = "0.1.0"
+edition = "2021"
+description = "Backend service for the corda-protocol investor UI (corda-rr). Aggregates RPC + indexer reads behind a typed HTTP API and centralises compliance attestation signing using the vault-core types so the UI and the on-chain program can't drift."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "investor-backend"
+path = "src/main.rs"
+
+[features]
+# Opt-in, dev/test-only local attestation signing. OFF by default so a CI-built
+# image is gateway-only: it has no local-signing code path and refuses to start
+# without `GATEWAY_URL`, so it can't be deployed as an unscreened signer. The
+# key comes from `TEST_SIGNER_KEYPAIR_PATH` (compile-time `option_env!`) — set it
+# to the compliance authority for on-chain-valid local deposits, else a throwaway
+# is used. Never enable in a shipped image. For tests and gateway-less local runs:
+#   TEST_SIGNER_KEYPAIR_PATH=.keys/compliance-authority.json cargo build -p investor-backend --features test-signer
+test-signer = []
+
+[dependencies]
+# Web framework
+axum = { workspace = true }
+bff-core = { path = "../../packages/bff-core" }
+investor-records = { path = "../../packages/investor-records" }
+tokio = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true }
+
+# Serialisation / encoding
+base64 = { workspace = true }
+bincode = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_with = { workspace = true, features = ["base64"] }
+sha2 = { workspace = true }
+time = { workspace = true, features = ["serde"] }
+
+# Privy access-token (ES256 JWT) verification for the agreements route
+jsonwebtoken = { workspace = true }
+
+# Errors / logging
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+# Solana / Anchor
+anchor-lang = { workspace = true }
+bytemuck = { workspace = true }
+rand = { workspace = true }
+solana-commitment-config = { workspace = true }
+solana-hash = { workspace = true }
+solana-instructions-sysvar = { workspace = true }
+solana-keypair = { workspace = true }
+solana-message = { workspace = true }
+solana-common = { path = "../../packages/solana-common" }
+solana-priority-fees = { path = "../../packages/solana-priority-fees" }
+solana-rpc-client = { workspace = true }
+solana-signature = { workspace = true }
+solana-signer = { workspace = true }
+solana-transaction = { workspace = true, features = ["wincode"] }
+spl-associated-token-account = { workspace = true }
+spl-token = { workspace = true }
+wincode = { workspace = true }
+
+# Outbound HTTP for the rewards (Fuul) proxy
+reqwest = { workspace = true }
+
+# In-tree crates: accounts are decoded and attestations signed with vault-core's own types and the
+# clients program-clients generates from the programs' IDLs, so a layout change fails the build
+# instead of drifting silently at runtime.
+program-clients = { path = "../../packages/program-clients" }
+vault-core = { path = "../../packages/vault-core", features = ["client"] }
+
+[dev-dependencies]
+investor-records = { path = "../../packages/investor-records", features = ["testing"] }
+ring = { workspace = true }
+rstest = { workspace = true }
+sqlx = { workspace = true }
+tempfile = { workspace = true }

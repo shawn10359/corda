@@ -1,0 +1,155 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/corda-rr
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraEnv: []
+
+# Which chain this release talks to: devnet, mainnet or localnet. The rpc and websocket urls
+# are built from it, with the api key read from the helius-credentials Secret. Empty instead
+# takes both urls from that Secret's deprecated rpc-url and websocket-url keys.
+solana:
+  cluster: ""
+
+# Server-side (SSR/API route) runtime vars read by the node server via process.env.
+# Values that must also reach the browser are injected into window.ENV by the root
+# loader at request time (see apps/corda-rr/src/lib/runtime-env.ts); the browser bundle
+# bakes no per-environment config.
+config:
+  # Indexer-query base URL for SSR server-to-server calls, as the release name that
+  # chart installs under — resolved through the pod's search domain, so it reaches
+  # whichever namespace this release is in.
+  indexerUrl: "http://indexer-query-indexer-query:8180"
+  # Browser-facing Solana RPC endpoint for client-side writes, injected into window.ENV.
+  # Must be a key-less, browser-safe endpoint since it ships to every client, unlike the
+  # SSR endpoint the chart builds from solana.cluster. Empty disables client-side writes.
+  publicSolanaRpcUrl: ""
+  # Read from the protocol-deploy-addresses ConfigMap in the release namespace. Set
+  # here only to render with no cluster to read, which is what the chart check does.
+  vaultProgramId: ""
+  vaultId: ""
+  # Internal investor-backend base URL used by the SSR server for public config,
+  # vault, rewards, and transaction-build calls. The backend owns attestation
+  # (it sources it from the gateway); corda-rr no longer talks to the gateway.
+  investorBackendUrl: "http://investor-backend-investor-backend:8380"
+  # Browser-facing values injected into window.ENV at runtime, so the image bakes none
+  # of them (see apps/corda-rr/src/lib/runtime-env.ts).
+  # Sentry DSN for browser + server error reporting. Empty = Sentry disabled.
+  sentryDsn: ""
+  # Dev/demo only. "1" makes the browser treat KYC as approved without a real
+  # whitelist entry — needed where Sumsub and the curator whitelist webhook
+  # don't run (local, CI). Keep empty in production.
+  publicKycMock: ""
+  # "Get notified" on the upcoming-vault cards on /explore. "1" shows the button when
+  # publicTurnstileSiteKey is also set; anything else, empty included, keeps the disabled
+  # "Coming Soon" button. Turn on only where investor-backend has turnstile.enabled with the
+  # matching secret, else every signup fails after the visitor has solved the captcha.
+  notifyEnabled: ""
+  # Cloudflare Turnstile site key for the "Get notified" modal. Public by design. No default:
+  # empty keeps "Get notified" off even with notifyEnabled.
+  publicTurnstileSiteKey: ""
+  # Public website URL the legal documents name. Empty derives it from
+  # ingress.host, which is what every real environment wants; set it only to
+  # make a notice name a canonical domain instead of the host serving it.
+  siteUrl: ""
+  # Which Solana network the explorer links point at: mainnet-beta, testnet or devnet.
+  # Anything else, empty included, is read as devnet by the client, so an environment on
+  # another network that leaves this unset links every transaction to the wrong chain.
+  publicSolanaCluster: ""
+  # Where the EPIC Vault Factsheet PDF is published: an absolute https URL or a path
+  # the app serves (apps/corda-rr/public). Read by the Documents tab and the factsheet
+  # card on the vault page. Empty hides both. A newer PDF is a change to this value.
+  vtokenFactsheetUrl: ""
+  # Vault page Structure tab (PROT-3925). Server-only, never in window.ENV.
+  # "off" hides it; "generic" says "a global bank"; "named" names J.P. Morgan
+  # (UAT, prod). Anything else is read as "off".
+  structureTab: "off"
+  # Cookiebot domain group ID for the cookie consent banner. Public. Empty shows no
+  # banner and treats every optional cookie category as declined.
+  cookiebotCbid: ""
+  # Redeem-box link to Multiliquid's swap app (PROT-3664). "1" shows the button to
+  # KYC-approved investors; "paused" shows it disabled; anything else, empty
+  # included, hides it. Turn on only once
+  # the Multiliquid contract is signed, EPIC is listed and the copy has legal sign-off
+  # — see "Switching the Multiliquid link" in docs/ENVIRONMENTS.md.
+  multiliquidEnabled: ""
+  # Where the button links. Empty means https://swap.multiliquid.xyz/. Must be https;
+  # anything else hides the button. May carry Multiliquid's pair and referral query
+  # parameters, or point UAT at a staging pool. The default opens the swap app on
+  # the sell side of the mainnet EPIC / USDC pair (EPIC in, USDC out), matching the
+  # Redeem box the button sits in.
+  multiliquidSwapUrl: "https://swap.multiliquid.xyz/?network=solana&srcAssetAddress=Corda2ft7VZjCaYShPtRTUpFLs5NuZEWgcrNwm541bZi&dstAssetAddress=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  # Minutes between NAV cut-offs in the deposit and vault-page copy, for test environments
+  # that run the full deposit-to-mint flow in hours. Empty keeps the daily schedule (1:00 PM
+  # ET, or 11:00 AM ET on early-close days, weekdays only). Set the same value as
+  # curator-backend's config.testCutoffIntervalMinutes, so investors and curators see the same
+  # cut-offs.
+  testCutoffIntervalMinutes: ""
+  # Link to the EPIC vault on Loopscale (PROT-3682), shown under the Deposit / Redeem
+  # box to KYC-approved investors. "1" shows it; anything else, empty included, hides
+  # it. Turn on only once the vault is live on Loopscale and the notice copy has legal
+  # sign-off — see "Switching the Loopscale link" in docs/ENVIRONMENTS.md.
+  loopscaleEnabled: ""
+  # Where the link goes. Empty means https://app.loopscale.com/loops/epic-usdc/
+  # (the EPIC vault page). Must be https; anything else hides the link.
+  loopscaleVaultUrl: ""
+  # PostHog project key for funnel analytics (apps/corda-rr/src/lib/analytics.ts).
+  # Public by design. Empty disables analytics.
+  posthogKey: ""
+  # PostHog ingestion host the /ingest proxy forwards to. Empty means the EU cloud.
+  posthogHost: ""
+
+# Sumsub REST API credentials for KYC token generation (api.kyc.token.ts).
+# When enabled=false the route returns 503; publicKycMock is the dev-only
+# browser-side substitute.
+# Secret keys: appToken, secretKey
+sumsub:
+  enabled: true
+  secretName: sumsub-credentials
+  appTokenKey: appToken
+  secretKeyKey: secretKey
+
+# HMAC key for signed session cookies (SESSION_SECRET). Required, min 16 chars.
+session:
+  secretName: corda-rr-session
+  secretKey: sessionSecret
+
+containerPort: 3000
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: true
+  className: nginx-investor
+  # The public hostname, set per environment in values-<env>.yaml. No default: a chart
+  # that renders an ingress without one fails rather than serving an unreachable name.
+  host: ""
+  path: /
+  pathType: Prefix
+  annotations: {}
+  tls: []
+  # Extra paths rendered before the catch-all corda-rr path.
+  # Used to route /v1/ API calls to investor-backend via the same ingress host.
+  extraPaths:
+    - path: /v1/
+      pathType: Prefix
+      serviceName: investor-backend-investor-backend
+      servicePort: 8380

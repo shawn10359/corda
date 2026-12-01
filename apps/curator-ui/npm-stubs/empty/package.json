@@ -1,0 +1,6 @@
+{
+  "name": "empty",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Stands in for a dependency that is declared but never loaded. See overrides in ../../package.json."
+}

@@ -1,0 +1,18 @@
+imagePullSecrets:
+  - name: artifactory-pull
+
+gateway:
+  hypernative:
+    # Belongs to the "R3 - Testing Environment" organization in Hypernative.
+    clientId: "rIxHjr7QoeMKT2Dn3XVG"
+    # The "Default" policy in the Hypernative console.
+    screenerPolicyId: "ac938c22-4a3b-4f6c-9c1a-e9e7c7e9113d"
+
+# In line with the preprod load test (PROT-3928), where indexer-query was OOMKilled at 512Mi
+# and held ~1.2Gi at 500 users. The heap is a share of this limit (MaxRAMPercentage), so the
+# limit also sets the heap size. Requests stay at the chart defaults.
+resources:
+  limits:
+    memory: 4Gi
+
+replicaCount: 2

@@ -1,0 +1,16 @@
+# Full public devnet deploy (via .cd/Jenkinsfile.deploy-services). Base
+# values.yaml already carries the devnet image repository; the only delta is the
+# Artifactory image-pull secret.
+#
+# Selected by deploy-indexer-query.sh for `--environment devnet-demo`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+database:
+  host: corda-protocol-devnet-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

@@ -1,0 +1,146 @@
+{{- $vaultProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-program" "override" .Values.config.vaultProgramId) -}}
+{{- $vaultId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-id" "override" .Values.config.vaultId) -}}
+{{- $oracleWrapperProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "oracle-wrapper-program" "override" .Values.config.oracleWrapperProgramId) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "investor-backend.fullname" . }}
+  labels:
+    {{- include "investor-backend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "investor-backend.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "investor-backend.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "investor-backend.fullname" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: investor-backend
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.config.httpPort }}
+              protocol: TCP
+          env:
+            - name: INVESTOR_BACKEND_HTTP_PORT
+              value: {{ .Values.config.httpPort | quote }}
+            {{- include "protocol-common.solanaEndpointEnv" (dict "root" .
+                  "cluster" .Values.solana.cluster)
+                  | nindent 12 }}
+            - name: INVESTOR_BACKEND_RPC_COMMITMENT
+              value: {{ .Values.config.rpcCommitment | quote }}
+            - name: VAULT_PROGRAM_ID
+              value: {{ required "no vault-program in the protocol-deploy-addresses ConfigMap — set config.vaultProgramId to override" $vaultProgramId | quote }}
+            - name: VAULT_ID
+              value: {{ required "no vault-id in the protocol-deploy-addresses ConfigMap — set config.vaultId to override" $vaultId | quote }}
+            # The vault pins the oracle wrapper to its compile-time id, which each deploy
+            # re-mints; redemptions fail with PriceOracleAccountMissing if this drifts.
+            - name: ORACLE_WRAPPER_PROGRAM_ID
+              value: {{ required "no oracle-wrapper-program in the protocol-deploy-addresses ConfigMap — set config.oracleWrapperProgramId to override" $oracleWrapperProgramId | quote }}
+            - name: GATEWAY_URL
+              value: {{ required "config.gatewayUrl is required" .Values.config.gatewayUrl | quote }}
+            - name: PROTOCOL_PAYER_KEYPAIR_PATH
+              value: {{ printf "/etc/investor-backend/%s" (required "signing.payer.key is required" .Values.signing.payer.key) | quote }}
+            - name: NONCE_AUTHORITY_KEYPAIR_PATH
+              value: {{ printf "/etc/investor-backend/%s" (required "signing.nonceAuthority.key is required" .Values.signing.nonceAuthority.key) | quote }}
+            {{- with .Values.config.corsAllowedOrigins }}
+            - name: INVESTOR_BACKEND_CORS_ALLOWED_ORIGINS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.privy.enabled }}
+            - name: PRIVY_APP_ID
+              value: {{ required "privy.appId is required when privy.enabled" .Values.privy.appId | quote }}
+            - name: PRIVY_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.privy.secretName }}
+                  key: {{ .Values.privy.appSecretKey }}
+            {{- end }}
+            {{- if .Values.turnstile.enabled }}
+            - name: TURNSTILE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.turnstile.secretName }}
+                  key: {{ .Values.turnstile.secretKeyKey }}
+            - name: TURNSTILE_ALLOWED_HOSTNAMES
+              value: {{ required "turnstile.allowedHostnames is required when turnstile.enabled" .Values.turnstile.allowedHostnames | quote }}
+            {{- end }}
+            - name: INVESTOR_RECORDS_DATABASE_HOST
+              value: {{ required "database.host is required" .Values.database.host | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_NAME
+              value: {{ .Values.database.name | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_USER
+              value: {{ required "database.user is required" .Values.database.user | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_SSLMODE
+              value: {{ required "database.sslmode is required" .Values.database.sslmode | quote }}
+            - name: INVESTOR_RECORDS_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.passwordSecretName }}
+                  key: {{ .Values.database.passwordSecretKey }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /v1/healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /v1/healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: payer
+              mountPath: {{ printf "/etc/investor-backend/%s" .Values.signing.payer.key | quote }}
+              subPath: {{ .Values.signing.payer.key | quote }}
+              readOnly: true
+            - name: nonce-authority
+              mountPath: {{ printf "/etc/investor-backend/%s" .Values.signing.nonceAuthority.key | quote }}
+              subPath: {{ .Values.signing.nonceAuthority.key | quote }}
+              readOnly: true
+      volumes:
+        - name: payer
+          secret:
+            secretName: {{ required "signing.payer.secretName is required" .Values.signing.payer.secretName }}
+        - name: nonce-authority
+          secret:
+            secretName: {{ required "signing.nonceAuthority.secretName is required" .Values.signing.nonceAuthority.secretName }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

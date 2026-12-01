@@ -1,0 +1,35 @@
+[package]
+name = "transaction-parser"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+description = "Standalone Vault, RBAC, and Squads transaction inspector"
+
+[dependencies]
+base64 = { workspace = true }
+bs58 = { workspace = true }
+hex = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+# Derives Squads vault addresses offline.
+solana-address = { workspace = true, features = ["curve25519", "decode"] }
+solana-message = { workspace = true }
+# V1 uses the SDK's wincode decoder.
+solana-transaction = { workspace = true, features = ["wincode"] }
+time = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal"] }
+topcoat = { workspace = true }
+# Must be the wincode solana-transaction's `wincode` feature uses, or its types don't decode.
+wincode = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[build-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

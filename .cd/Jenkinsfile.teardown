@@ -1,0 +1,174 @@
+// ============================================================================
+// Corda Protocol — Teardown Pipeline
+//
+// Manual trigger only. Closes the devnet programs in PROGRAM_IDS and reclaims their SOL rent to
+// the devnet upgrade authority, which every devnet deploy also sweeps its leftover SOL to. Mainnet
+// programs are out of reach, because their upgrade authorities are not Jenkins credentials.
+// ============================================================================
+
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.KubernetesCluster
+import com.r3.build.enums.BuildEnvironment
+
+KubernetesAgent k8s = new KubernetesAgent(
+    BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+    KubernetesCluster.JenkinsAgents,
+    1,
+    // Same image used by the CI pipeline
+    'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+
+// The key that holds the programs' upgrade authority, which closing one is gated on.
+DEVNET_UPGRADE_AUTH_CREDENTIAL = 'devnet-upgrade-authority'
+
+HELIUS_API_KEY_CREDENTIAL = 'helius-api-key'
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    parameters {
+        string(
+            name: 'PROGRAM_IDS',
+            defaultValue: '',
+            description: '''REQUIRED. Comma-separated program IDs to close, e.g. the three from a
+deploy-all build's description: <vault>,<oracle_wrapper>,<rbac>'''
+        )
+    }
+
+    options {
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timestamps()
+    }
+
+    stages {
+        stage('Validate Params') {
+            steps {
+                script {
+                    def programIds = params.PROGRAM_IDS.split(',').collect { it.trim() }.findAll { it }
+                    if (programIds.isEmpty()) {
+                        error('PROGRAM_IDS is required: the comma-separated IDs of the programs to close.')
+                    }
+                    env.PROGRAM_IDS_TO_CLOSE = programIds.join(',')
+                    programIds.each { echo "  ${it}" }
+                }
+            }
+        }
+
+        stage('Check Toolchain') {
+            steps {
+                sh './scripts/check-toolchain.sh'
+            }
+        }
+
+        stage('Resolve Upgrade Authority') {
+            steps {
+                script {
+                    withCredentials([file(credentialsId: DEVNET_UPGRADE_AUTH_CREDENTIAL, variable: 'UPGRADE_AUTH_KEY')]) {
+                        env.UPGRADE_AUTH_PUBKEY = sh(
+                            script: 'solana-keygen pubkey "$UPGRADE_AUTH_KEY"',
+                            returnStdout: true
+                        ).trim()
+                    }
+                    echo "Upgrade authority : ${env.UPGRADE_AUTH_PUBKEY}"
+
+                    withCredentials([string(credentialsId: HELIUS_API_KEY_CREDENTIAL, variable: 'HELIUS_KEY')]) {
+                        sh '''
+                            set +x
+                            solana config set \
+                                --url "https://devnet.helius-rpc.com/?api-key=${HELIUS_KEY}" \
+                                --commitment confirmed >/dev/null
+                        '''
+                    }
+                }
+            }
+        }
+
+        // Closing is irreversible.
+        stage('Approval Gate') {
+            steps {
+                script {
+                    def balance = sh(
+                        script: "solana balance '${env.UPGRADE_AUTH_PUBKEY}' 2>/dev/null || echo 'unknown'",
+                        returnStdout: true
+                    ).trim()
+
+                    def programList = env.PROGRAM_IDS_TO_CLOSE.split(',').collect { "  ${it}" }.join('\n')
+
+                    input(
+                        message: """
+=== DEVNET TEARDOWN — MANUAL APPROVAL REQUIRED ===
+
+Upgrade authority : ${env.UPGRADE_AUTH_PUBKEY} (receives the rent)
+Current balance   : ${balance}
+
+Programs to be CLOSED (irreversible):
+${programList}
+
+WARNING: Programs must be redeployed after teardown.
+
+Proceed with teardown?
+                        """,
+                        ok: 'Yes — tear down these programs',
+                        submitterParameter: 'APPROVED_BY'
+                    )
+                    echo "Approved by: ${env.APPROVED_BY}"
+                }
+            }
+        }
+
+        stage('Teardown') {
+            steps {
+                withCredentials([
+                    file(credentialsId: DEVNET_UPGRADE_AUTH_CREDENTIAL, variable: 'UPGRADE_AUTH_KEY'),
+                ]) {
+                    // Single-quoted, so the ids and the recipient reach the tool out of the
+                    // build environment rather than through Groovy interpolation.
+                    sh '''
+                        cargo run -q -p close-programs -- \
+                            --recipient "$UPGRADE_AUTH_PUBKEY" \
+                            --keypair "$UPGRADE_AUTH_KEY" \
+                            "$PROGRAM_IDS_TO_CLOSE"
+                    '''
+                }
+            }
+        }
+
+    } // end stages
+
+    post {
+        always {
+            // Outside the workspace, so cleanWs() does not reach it, and the CLI config holds
+            // the Helius API key in its RPC URL.
+            sh 'rm -rf .keys/ ~/.config/solana || true'
+            cleanWs()
+        }
+        success {
+            echo """
+╔══════════════════════════════════════════════════════╗
+║  TEARDOWN SUCCESSFUL — SOL reclaimed                 ║
+╚══════════════════════════════════════════════════════╝
+"""
+        }
+        failure {
+            echo """
+╔══════════════════════════════════════════════════════╗
+║  TEARDOWN FAILED — check logs above                  ║
+╚══════════════════════════════════════════════════════╝
+"""
+        }
+    }
+
+} // end pipeline

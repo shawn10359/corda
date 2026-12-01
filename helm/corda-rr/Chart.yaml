@@ -1,0 +1,11 @@
+apiVersion: v2
+name: corda-rr
+description: Investor UI (corda-rr) SSR app served by react-router-serve.
+type: application
+version: 0.1.0
+appVersion: "local"
+
+dependencies:
+  - name: protocol-common
+    version: 0.1.0
+    repository: "file://../protocol-common"

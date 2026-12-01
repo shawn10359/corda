@@ -1,0 +1,20 @@
+image:
+  # The official image. tag is set at deploy time from postgres-image in
+  # services/gradle/libs.versions.toml, the version the indexer tests run against too.
+  repository: postgres
+  tag: ""
+  pullPolicy: IfNotPresent
+
+resources:
+  requests:
+    memory: 128Mi
+    cpu: 100m
+
+database:
+  # The account and database the indexers connect with: helm/indexer-{ingest,query} name this
+  # user in their values-{ci,local}.yaml, and the database in their configmap's JDBC URL.
+  user: indexer
+  name: corda_indexer
+  # Holds the password under `password`. Created by deployment/test-stack.sh, and read by the
+  # indexers too.
+  passwordSecretName: indexer-database

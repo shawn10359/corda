@@ -1,0 +1,141 @@
+// ============================================================================
+// Corda Protocol — Devnet SOL Airdrop
+//
+// Keeps the devnet upgrade authority topped up with airdropped SOL. Each run requests one airdrop through Helius and
+// schedules its own successor for just after the next airdrop window opens; the weekly cron only restarts the chain if
+// it has stopped.
+// ============================================================================
+
+@Library('corda-shared-build-pipeline-steps@5.3') _
+
+import com.r3.build.agents.KubernetesAgent
+import com.r3.build.enums.KubernetesCluster
+import com.r3.build.enums.BuildEnvironment
+
+KubernetesAgent k8s = new KubernetesAgent(
+    BuildEnvironment.AMD64_LINUX_RUST_SOLANA,
+    KubernetesCluster.JenkinsAgents,
+    1,
+    // Same image as the CI pipeline
+    'engineering-docker-dev.software.r3.com/build-solana:2026-11-17-29'
+)
+
+HELIUS_API_KEY_CREDENTIAL = 'helius-api-key'
+
+pipeline {
+    agent {
+        kubernetes {
+            cloud k8s.buildCluster.cloudName
+            yaml k8s.JSON
+            yamlMergeStrategy merge()
+            idleMinutes 15
+            nodeSelector k8s.nodeSelector
+            label k8s.jenkinsLabel
+            defaultContainer k8s.defaultContainer.name
+        }
+    }
+
+    options {
+        buildDiscarder(logRotator(daysToKeepStr: '14', artifactDaysToKeepStr: '14'))
+        timeout(time: 30, unit: 'MINUTES')
+        timestamps()
+    }
+
+    parameters {
+        string name: 'AMOUNT',  defaultValue: '1',
+            description: 'Amount of SOL to airdrop'
+        string name: 'ADDRESS', defaultValue: 'UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx',
+            description: 'Address to airdrop SOL to (defaults to the devnet upgrade authority)'
+        string name: 'LAST_SUCCESS', defaultValue: '',
+            description: 'Epoch millis of the last airdrop that landed. Set automatically as the job re-triggers itself; leave empty to start a fresh chain.'
+    }
+
+    environment {
+        // Helius caps devnet airdrops per API key over a 24h window anchored to the last one
+        // that landed, so each run aims just past that boundary instead of at a fixed hour.
+        WINDOW_MS = '87300000'
+        STALE_MS  = '172800000'
+    }
+
+    triggers {
+        // Backstop only — every run schedules its own successor. This revives the chain if a
+        // link is ever lost to a cancelled queue item or a controller restart.
+        parameterizedCron('''
+H H * * 1 %AMOUNT=1;ADDRESS=UATst1bBUcTnp1SJkRs4TYuLU2JW76jY5cRFpmpDuyx
+        ''')
+    }
+
+    stages {
+        stage('Airdrop SOL to Devnet account') {
+            steps {
+                // Helius devnet RPC is more reliable than the public faucet for airdrops.
+                // Single-quoted script + set +x so the API key in the URL is never echoed;
+                // Jenkins also masks the bound secret in console output.
+                withCredentials([string(credentialsId: HELIUS_API_KEY_CREDENTIAL, variable: 'HELIUS_KEY')]) {
+                    script {
+                        long now = currentBuild.startTimeInMillis
+                        long windowMs = env.WINDOW_MS.toLong()
+                        Long anchor = params.LAST_SUCCESS.trim() ? params.LAST_SUCCESS.trim().toLong() : null
+
+                        // The weekly cron only needs to act when the chain has stopped; 26h without
+                        // any build means no successor is pending.
+                        def previous = currentBuild.previousBuild
+                        if (anchor == null && previous != null && (now - previous.startTimeInMillis) < 93600000) {
+                            echo 'Chain is still running — standing down.'
+                            currentBuild.description = 'stood down'
+                            return
+                        }
+
+                        int rc = sh(returnStatus: true, label: 'solana airdrop via Helius devnet', script: '''
+                            set +ex
+                            out=$(solana airdrop "$AMOUNT" "$ADDRESS" \
+                                --url "https://devnet.helius-rpc.com/?api-key=$HELIUS_KEY" 2>&1)
+                            status=$?
+                            echo "$out"
+                            [ $status -eq 0 ] && exit 0
+                            echo "$out" | grep -qiE 'rate limit|429|too many' && exit 2
+                            exit 1
+                        ''')
+
+                        String verdict
+                        if (rc == 0) {
+                            anchor = now
+                            verdict = 'SOL received'
+                        } else if (rc == 2) {
+                            verdict = 'rate-limited, window not open yet'
+                        } else {
+                            verdict = 'airdrop error'
+                            currentBuild.result = 'UNSTABLE'
+                        }
+
+                        // Red only once the account has genuinely gone dry for two days.
+                        if (anchor != null && (now - anchor) > env.STALE_MS.toLong()) {
+                            currentBuild.result = 'FAILURE'
+                            verdict = verdict + ' — no SOL in 48h'
+                        }
+
+                        long floorSecs = (rc == 2) ? 900L : 3600L
+                        long dueSecs = anchor != null ? (long) ((anchor + windowMs - now) / 1000L) : 0L
+                        long delaySecs = Math.max(dueSecs, floorSecs)
+
+                        echo "${verdict}; next attempt in ${(long) (delaySecs / 60L)} min."
+                        currentBuild.description = verdict
+
+                        build job: env.JOB_NAME, wait: false, quietPeriod: (int) delaySecs,
+                              parameters: [
+                                  string(name: 'AMOUNT',       value: params.AMOUNT),
+                                  string(name: 'ADDRESS',      value: params.ADDRESS),
+                                  string(name: 'LAST_SUCCESS', value: anchor != null ? anchor.toString() : ''),
+                              ]
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        cleanup {
+            deleteDir()
+        }
+    }
+}

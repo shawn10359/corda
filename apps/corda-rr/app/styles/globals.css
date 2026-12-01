@@ -1,0 +1,293 @@
+@font-face {
+  font-family: 'Delight';
+  src: url('/fonts/delight-vf.ttf') format('truetype-variations');
+  font-weight: 100 900;
+  font-display: swap;
+  font-style: normal;
+}
+
+:root {
+  --font-delight: 'Delight', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-jetbrains-mono: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, monospace;
+
+  /* ──────────────────────────────────────────────────────────────────
+     Semantic tokens (Figma → CSS).
+     Values are space-separated R G B triplets so Tailwind's
+     `<alpha-value>` modifier compiles (e.g. `bg-brand-orange/15`).
+
+     Tokens have one of three behaviors:
+     • STATIC  — same value in both themes (Figma marks these `(static)`
+                 or they're brand/status/control colors).
+     • FLIPS   — surface/text colors that swap per theme.
+     • CONTEXT — siblings named `On-light` / `On-dark`; pick per surface.
+
+     ────────────────────────────────────────────────────────────────── */
+
+  /* Surface — FLIPS */
+  --surface-base: 251 251 251;
+  --surface-primary-panel: 255 255 255;
+  --surface-popup: 255 255 255;
+  --surface-sublabel: 241 241 241;
+  --surface-table-header: 241 241 241;
+
+  /* Text — FLIPS (except tertiary/muted, which are essentially static gray). */
+  --text-primary: 27 26 26;
+  --text-secondary: 85 85 85;
+  --text-tertiary: 158 158 158;
+  --text-muted: 158 158 158;
+  --text-inverted: 251 251 251;
+  --text-white-static: 251 251 251; /* STATIC */
+
+  /* Lines / borders — CONTEXTUAL.
+     Light: rgba(27, 26, 26, 0.10) flattened against white. */
+  --lines-base: 232 231 231;
+
+  /* Controls — mix of STATIC and FLIPS, per Figma. */
+  --control-input: 51 51 51; /* STATIC dark — amount input cards always dark for emphasis */
+  --control-surface-inverse: 27 26 26; /* FLIPS — inverse of page surface */
+  --control-toggle-active: 136 136 136; /* STATIC #888888 per Figma "(static)" */
+  --control-disabled-dark: 85 85 85; /* STATIC #555555 per Figma */
+
+  /* Icons — CONTEXTUAL */
+  --icons-on-dark: 196 196 196;
+
+  /* Action — FLIPS */
+  --action-primary-light: 251 251 251;
+
+  /* Accent — STATIC */
+  --accent-primary-orange: 255 91 48;
+
+  /* Status — STATIC */
+  --status-success: 40 173 28;
+  --status-warning: 243 154 20;
+
+  /* Graphic — STATIC */
+  --graphic-black: 27 26 26;
+  --graphic-white: 251 251 251;
+}
+
+.dark,
+[data-theme='dark'] {
+  /* Surface — FLIPS to dark */
+  --surface-base: 39 38 38;
+  --surface-primary-panel: 27 26 26;
+  --surface-popup: 64 64 64;
+  --surface-sublabel: 51 51 51;
+  --surface-table-header: 64 64 64;
+
+  /* Text — FLIPS */
+  --text-primary: 251 251 251;
+  --text-secondary: 196 196 196;
+  --text-inverted: 27 26 26;
+  /* tertiary, muted, white-static stay the same — declared in :root */
+
+  /* Lines — CONTEXTUAL: on-dark variant */
+  --lines-base: 51 51 51;
+
+  /* Controls — only the FLIPPING ones re-declare. */
+  --control-surface-inverse: 85 85 85;
+  /* control-input, control-toggle-active, control-disabled-dark are STATIC — inherited from :root */
+
+  /* Action — FLIPS */
+  --action-primary-light: 39 38 38;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply font-display text-base text-text-black bg-surface-warm-white dark:text-text-primary dark:bg-graphic-black antialiased;
+  }
+
+  ::selection {
+    background: rgba(255, 91, 48, 0.3);
+  }
+
+  *:focus-visible {
+    @apply outline-2 outline-brand-orange outline-offset-2 rounded-sm;
+  }
+
+  input::placeholder {
+    @apply text-text-light-gray dark:text-text-tertiary;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* 30×30 px grid, #909090 at 3% — applied to the main content section only */
+  .page-grid {
+    background-image: linear-gradient(rgba(144, 144, 144, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(144, 144, 144, 0.03) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+}
+
+@layer components {
+  .legal-document {
+    @apply font-display text-body-md leading-[1.75] text-text-charcoal dark:text-text-secondary;
+  }
+
+  .legal-document p {
+    @apply my-4;
+  }
+
+  .legal-document h2 {
+    @apply mt-12 mb-5 scroll-mt-8 font-display font-medium text-heading-sm leading-tight text-text-black dark:text-text-primary;
+  }
+
+  .legal-document h3 {
+    @apply mt-9 mb-4 scroll-mt-8 font-display font-medium text-body-lg leading-snug text-text-black dark:text-text-primary;
+  }
+
+  .legal-document h4 {
+    @apply mt-7 mb-3 scroll-mt-8 font-display font-medium text-body-md leading-snug text-text-black dark:text-text-primary;
+  }
+
+  .legal-document h5 {
+    @apply mt-6 mb-2 scroll-mt-8 font-display font-medium text-label-md leading-snug text-text-dark-gray dark:text-text-secondary;
+  }
+
+  .legal-document strong {
+    @apply font-medium text-text-black dark:text-text-primary;
+  }
+
+  .legal-document em {
+    @apply italic;
+  }
+
+  .legal-document ul {
+    @apply my-5 list-disc space-y-3 pl-6;
+  }
+
+  .legal-document ol {
+    @apply my-5 list-decimal space-y-3 pl-6;
+  }
+
+  .legal-document ol.legal-list-alpha {
+    @apply list-[lower-alpha];
+  }
+
+  .legal-document ol.legal-list-roman {
+    @apply list-[lower-roman];
+  }
+
+  .legal-document ol.legal-list-upper-alpha {
+    @apply list-[upper-alpha];
+  }
+
+  .legal-document ol.legal-list-upper-roman {
+    @apply list-[upper-roman];
+  }
+
+  .legal-document li {
+    @apply pl-1;
+  }
+
+  .legal-document a {
+    @apply text-brand-orange underline decoration-brand-orange/40 underline-offset-2 transition-colors hover:decoration-brand-orange;
+  }
+
+  .legal-document .legal-toc-item {
+    @apply my-1 text-label-md;
+  }
+
+  .legal-document .legal-notice {
+    @apply my-6 rounded-xl border border-brand-orange/25 bg-brand-orange/[0.06] p-5 font-medium leading-[1.65] text-text-black dark:text-text-primary;
+  }
+
+  .legal-document .legal-notice-box {
+    @apply my-6 p-6 md:p-8 leading-[1.65];
+    border: 2px solid #000;
+    background-color: #fff;
+    color: #000;
+    font-weight: 700;
+  }
+
+  .legal-document .legal-notice-box h2,
+  .legal-document .legal-notice-box p {
+    color: #000;
+    font-weight: 700;
+  }
+
+  .legal-document .legal-notice-box h2 {
+    @apply mt-0 mb-4 text-body-lg;
+    font-weight: 700;
+  }
+
+  .legal-document .legal-notice-box a {
+    color: #000;
+    text-decoration-color: #000;
+  }
+
+  .legal-document .legal-notice-box p:last-child {
+    @apply mb-0;
+  }
+
+  .legal-document .legal-table-wrap {
+    @apply my-8 overflow-x-auto rounded-xl border border-border-subtle dark:border-lines-base;
+  }
+
+  .legal-document table {
+    @apply min-w-[780px] w-full border-collapse bg-white dark:bg-surface-primary-panel;
+  }
+
+  .legal-document td {
+    @apply border border-border-subtle px-4 py-3 align-top text-label-sm dark:border-lines-base;
+  }
+
+  .legal-document th {
+    @apply border border-border-subtle bg-surface-table-header px-4 py-3 text-left align-top text-label-sm font-medium text-text-black dark:border-lines-base dark:text-text-primary;
+  }
+
+  .legal-document tr:first-child td {
+    @apply bg-surface-table-header font-medium text-text-black dark:text-text-primary;
+  }
+
+  /* Term/detail tables (Pricing Supplement): the first column is the term,
+     so no row of the body is a header row. */
+  .legal-document .legal-terms-table {
+    @apply min-w-[560px];
+  }
+
+  .legal-document .legal-terms-table th {
+    @apply w-[30%] bg-transparent;
+  }
+
+  .legal-document .legal-terms-table tr:first-child td {
+    @apply bg-transparent font-normal text-text-charcoal dark:text-text-secondary;
+  }
+
+  /* Tables are the only place the document nests blocks inside a cell. */
+  .legal-document td > :first-child,
+  .legal-document th > :first-child {
+    @apply mt-0;
+  }
+
+  .legal-document td > :last-child,
+  .legal-document th > :last-child {
+    @apply mb-0;
+  }
+}
+
+/* PROT-4147: Privy's login modal is a bottom sheet on phones (<= 440px),
+   pinned to the bottom of the layout viewport. iOS Safari does not shrink the
+   layout viewport for the keyboard, so the sheet, email input included, sits
+   behind it. Size Privy's fixed container to the visible area instead
+   (variables from src/lib/visual-viewport.ts). Unlayered and id-scoped so it
+   beats Privy's own styles; falls back to Privy's sizing without the variables. */
+@media (max-width: 440px) {
+  #privy-dialog > #privy-dialog-backdrop + div {
+    top: var(--visual-viewport-top, 0px);
+    bottom: auto;
+    height: var(--visual-viewport-height, 100dvh);
+    min-height: 0;
+  }
+
+  #privy-modal-content {
+    max-height: calc(var(--visual-viewport-height, 100svh) - 32px);
+  }
+}

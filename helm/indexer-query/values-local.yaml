@@ -1,0 +1,18 @@
+# Local dev cluster (Docker Desktop). The image is built and loaded into the
+# cluster locally under the bare "indexer" name (indexer-ingest and indexer-query
+# run the same image), so use it with no pull secret.
+#
+# Selected by deploy-indexer-query.sh for `--environment local`.
+
+solana:
+  cluster: localnet
+
+image:
+  repository: indexer
+
+# The Postgres deployment/test-stack.sh installs alongside, in this namespace — a bare service
+# name, resolved through the pod's own search domain.
+database:
+  host: test-postgres
+  sslmode: disable
+  user: indexer

@@ -1,0 +1,109 @@
+replicaCount: 1
+
+image:
+  repository: protocol-deployment-devnet.software.r3.com/investor-backend
+  # No default: set the tag at deploy time so a deploy can't silently run an unpinned 'latest'.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    memory: 128Mi
+    cpu: 250m
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraEnv: []
+
+service:
+  type: ClusterIP
+  port: 8380
+
+ingress:
+  enabled: true
+  className: nginx
+  host: localhost
+  path: /v1
+  pathType: Prefix
+
+# Which chain this release talks to: devnet, mainnet or localnet. The rpc and websocket urls
+# are built from it, with the api key read from the helius-credentials Secret. Empty instead
+# takes both urls from that Secret's deprecated rpc-url and websocket-url keys.
+solana:
+  cluster: ""
+
+config:
+  httpPort: 8380
+  rpcCommitment: confirmed
+  # Read from the protocol-deploy-addresses ConfigMap in the release namespace. Set
+  # here only to render with no cluster to read, which is what the chart check does.
+  vaultProgramId: ""
+  vaultId: ""
+  oracleWrapperProgramId: ""
+  # Investor-gateway base URL, as the release name that chart installs under —
+  # resolved through the pod's search domain, so it reaches whichever namespace this
+  # release is in. Required: attestations are fetched from the gateway (Hypernative
+  # screening + HSM signing). Its configured vault program id must match
+  # vaultProgramId above.
+  gatewayUrl: "http://investor-gateway-investor-gateway:8280"
+  # Same-origin via ingress means CORS is unnecessary; left empty by default.
+  corsAllowedOrigins: ""
+
+# The protocol payer, mounted from a Secret holding a single solana-keygen JSON file
+# at /etc/investor-backend/<key>. Required so an empty secretName fails the
+# render. One name in every environment, generated in the namespace by
+# protocol-init's keygen phase and shared with curator-backend.
+signing:
+  payer:
+    secretName: protocol-payer
+    key: payer.json
+  # Advances each investor's durable nonce, which deposits and redemptions build on so
+  # a custodial wallet's approval policy isn't bound by a ~30s blockhash. The curator
+  # backend's key, shared the same way as the payer.
+  nonceAuthority:
+    secretName: curator-backend-nonce-authority
+    key: nonce-authority.json
+
+privy:
+  # Enables /v1/auth/accept-agreement.
+  #
+  # appId is empty here so a privy-enabled deploy without a per-env id fails fast;
+  # the real id lives in values-<environment>.yaml.
+  enabled: true
+  appId: ""
+  secretName: investor-backend-privy
+  appSecretKey: appSecret
+
+turnstile:
+  # Off until an environment has the Secret below holding its Turnstile secret key.
+  # While off, the route answers 503 and nothing else is affected.
+  #
+  # allowedHostnames: comma-separated hostnames corda-rr is served on; a token issued anywhere
+  # else is refused. Required when enabled.
+  enabled: false
+  secretName: investor-backend-turnstile
+  secretKeyKey: secretKey
+  allowedHostnames: ""
+
+# The investor records database (packages/investor-records). Host, TLS mode and account are set
+# per environment in values-<environment>.yaml; the service refuses to start without them. The
+# mainnet overlays set none yet, so investor-backend cannot be deployed there until they do.
+database:
+  host: ""
+  port: 5432
+  name: investor_records
+  sslmode: ""
+  user: ""
+  passwordSecretName: indexer-database
+  passwordSecretKey: password

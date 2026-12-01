@@ -1,0 +1,14 @@
+[profile.default]
+fail-fast = false
+
+[profile.default.junit]
+path = "junit.xml"
+
+# Off-chain backend crates run under their own profile in CI, so their junit output lands in
+# target/nextest/backends/ instead of clobbering the programs' default-profile output.
+[profile.backends]
+# The Testcontainers suites need the Docker daemon the image builds hold; they run later.
+default-filter = "not (binary(database) | (package(curator-backend) & test(/^routes::webhooks::records_tests::/)))"
+
+[profile.database]
+default-filter = "binary(database) | (package(curator-backend) & test(/^routes::webhooks::records_tests::/))"

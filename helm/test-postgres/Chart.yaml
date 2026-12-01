@@ -1,0 +1,6 @@
+apiVersion: v2
+name: test-postgres
+description: Throwaway Postgres for the indexers, for the PR smoke test and local Kubernetes dev (deployment/test-stack.sh). Not used on AKS/devnet, where Terraform provisions a managed database.
+type: application
+version: 0.1.0
+appVersion: "16"

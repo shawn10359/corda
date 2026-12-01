@@ -1,0 +1,77 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+ingress:
+  className: traefik-curator
+  host: admin.preprod.mainnet.corda.xyz
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - hosts:
+        - admin.preprod.mainnet.corda.xyz
+      secretName: preprod-mainnet-curator-tls
+webhookIngress:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+
+config:
+  # Same value corda-rr serves as PUBLIC_SOLANA_RPC_URL.
+  publicSolanaRpcUrl: "https://wilie-0up8tu-fast-mainnet.helius-rpc.com/"
+  privyAppId: "cmvp0bpec00q10gjsy5lro3m2"
+
+
+investorPrivy:
+  appId: "cmvp05ggm02ii0hk0vdvypesi"
+
+database:
+  host: corda-protocol-preprod-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+# Preprod's own registration in the Corda Foundation SEZC tenant. It must register
+# https://admin.preprod.mainnet.corda.xyz/api/auth/callback.
+entra:
+  enabled: true
+  tenantId: "0dec084a-1092-4c7c-940e-c4f7eff76b4f"
+  clientId: "c4a97660-a410-4f5f-8544-70e495ae9ff0"
+
+signing:
+  custodyWallets:
+    # Curators1
+    - address: "DqWgmdU6fQdPZWfNQNRvwcVDy9d3MftJFv2BYWGZnYzN"
+      durableNonceTtlMinutes: 60
+    # Curators2
+    - address: "J8U6N1w4Q8etxTXKyNLCWKVgCuxm1b1MkGTGkxBoAr8A"
+      durableNonceTtlMinutes: 240
+    # Compliance2
+    - address: "BQ995nYUNauH6PpjV7mrFqG9ogvuygfnWPLw3VfPK6J4"
+      durableNonceTtlMinutes: 240
+    # Compliance3
+    - address: "35DdLV3kYp9HWWp9t6MXbgk65hdUb3cgKqBbT4bQAQ2W"
+      durableNonceTtlMinutes: 720
+    # Guardians1
+    - address: "F8jGL2AXmXdLuAazgjhKatSq4ExUsJKqLAGGsrE4dV2z"
+      durableNonceTtlMinutes: 60
+  # Operators35 proposes on each DFNS Operators Squad.
+  squads:
+    # DFNS Operators Squad (Slow)
+    - multisig: "CWuAr8njVSP2TPa5BphSdSLE1dwDeqYCLo39DjeYMQ2i"
+      vaultIndex: 0
+      proposer: "CfodmQU8hN2V7jar5NQn2DD4hvSSsZGrGencpAdBxjnU"
+    # DFNS Operators Squad (Medium)
+    - multisig: "6PSCjB7BJDgUxxEj2zY2TW2JWRftya4MJxkKMDV2DuqY"
+      vaultIndex: 0
+      proposer: "CfodmQU8hN2V7jar5NQn2DD4hvSSsZGrGencpAdBxjnU"
+    # DFNS Operators Squad (Fast)
+    - multisig: "F7EvcMcs3tsSxDkTCqA9kRmSB2cywwVmUZGhiNixH9Zi"
+      vaultIndex: 0
+      proposer: "CfodmQU8hN2V7jar5NQn2DD4hvSSsZGrGencpAdBxjnU"
+
+# Headroom against a memory leak, in line with the preprod load test (PROT-3928). Requests
+# stay at the chart defaults, so this changes no scheduling, only when a pod is OOMKilled.
+resources:
+  limits:
+    memory: 8Gi

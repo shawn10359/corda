@@ -1,0 +1,6 @@
+# A separate database on the indexer's server.
+
+database:
+  host: corda-protocol-devtest-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

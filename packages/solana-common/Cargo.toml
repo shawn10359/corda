@@ -1,0 +1,31 @@
+[package]
+name = "solana-common"
+version = "0.1.0"
+description = "Program, durable-nonce and funding operations shared by the deploy tooling and the services"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[features]
+cli-config = ["dep:solana-cli-config"]
+
+[dependencies]
+anchor-lang = { workspace = true }
+bincode = { workspace = true }
+const-hex = { workspace = true, features = ["serde"] }
+derive_more = { workspace = true, features = ["debug", "display", "from", "from_str"] }
+hex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_path_to_error = { workspace = true }
+serde_with = { workspace = true }
+sha2 = { workspace = true }
+solana-account = { workspace = true }
+solana-cli-config = { workspace = true, optional = true }
+solana-keypair = { workspace = true }
+solana-nonce = { workspace = true }
+solana-rpc-client = { workspace = true }
+solana-transaction = { workspace = true, features = ["serde"] }
+thiserror = { workspace = true }
+tx-sender = { path = "../tx-sender" }

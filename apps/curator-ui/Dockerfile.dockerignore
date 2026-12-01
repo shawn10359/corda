@@ -1,0 +1,5 @@
+# This Dockerfile uses the repository root; include only the nginx config. The SPA arrives through
+# the `dist` build context.
+**
+!apps/curator-ui/nginx.conf
+!apps/curator-ui/security-headers.conf

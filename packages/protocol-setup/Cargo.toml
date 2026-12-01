@@ -1,0 +1,31 @@
+[package]
+name = "protocol-setup"
+version = "0.1.0"
+description = "Stands a deployed vault stack up: protocol config, oracle instances, vault, rbac binding"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+anchor-lang = { workspace = true }
+anchor-lang-idl-spec = { workspace = true }
+anchor-spl = { workspace = true, features = ["metadata"] }
+chainlink-streams = { path = "../chainlink-streams" }
+program-clients = { path = "../program-clients" }
+serde_json = { workspace = true }
+solana-keypair = { workspace = true }
+# `bincode` gates the instruction builders.
+solana-loader-v3-interface = { workspace = true, features = ["bincode"] }
+solana-rpc-client = { workspace = true }
+solana-transaction = { workspace = true }
+spl-associated-token-account = { workspace = true }
+spl-token = { workspace = true }
+thiserror = { workspace = true }
+solana-common = { path = "../solana-common" }
+tx-sender = { path = "../tx-sender" }
+
+[dev-dependencies]
+bincode = { workspace = true }
+solana-hash = { workspace = true }
+solana-packet = { workspace = true }

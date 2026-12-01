@@ -1,0 +1,6 @@
+# Local dev cluster (Docker Desktop). The image is built and loaded into the
+# cluster locally, so use the bare name with no pull secret.
+#
+# Selected by deploy-investor-gateway.sh for `--environment local`.
+image:
+  repository: investor-gateway

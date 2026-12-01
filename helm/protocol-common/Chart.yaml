@@ -1,0 +1,6 @@
+apiVersion: v2
+name: protocol-common
+description: Shared access to the addresses a deploy publishes into its namespace, and to
+  the endpoints its pods reach the chain through.
+type: library
+version: 0.1.0

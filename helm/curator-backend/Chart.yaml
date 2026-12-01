@@ -1,0 +1,11 @@
+apiVersion: v2
+name: curator-backend
+description: Curator backend BFF (Rust) serving /api for the curator UI.
+type: application
+version: 0.1.0
+appVersion: "latest"
+
+dependencies:
+  - name: protocol-common
+    version: 0.1.0
+    repository: "file://../protocol-common"

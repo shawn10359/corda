@@ -1,0 +1,12 @@
+# The validator image is pulled from the devnet registry, which one artifactory-pull secret
+# covers.
+imagePullSecrets:
+  - name: artifactory-pull
+
+# A tiny CPU request, so this fits the shared smoke cluster and bursts onto spare CPU.
+# Memory cannot burst that way: ask for less than the validator uses and the node evicts
+# it first, losing the ledger mid-run. Local deploys use the chart defaults.
+resources:
+  requests:
+    cpu: 25m
+    memory: 2Gi

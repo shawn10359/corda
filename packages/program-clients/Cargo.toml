@@ -1,0 +1,26 @@
+[package]
+name = "program-clients"
+version = "0.1.0"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# `declare_program!` probes for this; declared so `unexpected_cfgs` stays quiet.
+idl-build = []
+
+[dependencies]
+anchor-lang = { workspace = true }
+bytemuck = { workspace = true }
+solana-rpc-client = { workspace = true }
+
+[dev-dependencies]
+# Only to assert the vendored IDL still names the program and spec we converted for.
+serde_json = { workspace = true }
+# Recomputes Anchor's discriminators independently of the IDL under test.
+sha2 = { workspace = true }
+# Replays the fixtures the official SDK produced.
+serde = { workspace = true, features = ["derive"] }
+hex = { workspace = true }

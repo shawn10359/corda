@@ -1,0 +1,11 @@
+apiVersion: v2
+name: protocol-init
+description: One-shot Jobs that generate the protocol's role keys and stand a deployed vault stack up, plus the per-phase RBAC that keeps each Job to what it needs.
+type: application
+version: 0.1.0
+appVersion: "latest"
+
+dependencies:
+  - name: protocol-common
+    version: 0.1.0
+    repository: "file://../protocol-common"

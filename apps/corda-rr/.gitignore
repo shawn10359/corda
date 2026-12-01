@@ -1,0 +1,48 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+/test-results
+
+# production
+/build
+/.react-router
+
+# tailwind static build (output of `npm run build:css` / `dev:css`)
+/public/styles.css
+
+# misc
+.DS_Store
+*.pem
+Thumbs.db
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env*.local
+.env
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+
+# storybook
+storybook-static/
+
+# design references — local working files only
+reference/
+
+# local working files — never commit
+.claude/
+.ai/
+*.WIP.md
+RESTYLE_*.md
+PLAN_*.md

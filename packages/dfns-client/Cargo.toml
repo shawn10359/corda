@@ -1,0 +1,25 @@
+[package]
+name = "dfns-client"
+version = "0.1.0"
+description = "Typed client for the parts of the DFNS API this workspace uses"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+const-hex = { workspace = true, features = ["serde"] }
+ed25519-dalek = { workspace = true, features = ["pkcs8", "pem"] }
+# Also trust the OS's certificates, so a corporate TLS proxy doesn't break runs from a laptop.
+reqwest = { workspace = true, features = ["rustls-tls-native-roots"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solana-message = { workspace = true }
+solana-transaction = { workspace = true, features = ["wincode"] }
+thiserror = { workspace = true }
+wincode = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }

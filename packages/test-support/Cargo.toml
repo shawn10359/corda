@@ -1,0 +1,30 @@
+[package]
+name = "test-support"
+version = "0.1.0"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+vault = ["dep:vault-core", "vault-core/client"]
+rbac = []
+oracle_wrapper = []
+
+[dependencies]
+anchor-lang = { workspace = true }
+anchor-lang-idl-spec = { workspace = true }
+bytemuck = { workspace = true }
+litesvm = { workspace = true }
+program-clients = { path = "../program-clients" }
+regex = { workspace = true }
+serde_json = { workspace = true }
+solana-account = { workspace = true }
+solana-commitment-config = { workspace = true }
+solana-keypair = { workspace = true }
+solana-rpc-client = { workspace = true }
+solana-signer = { workspace = true }
+solana-transaction = { workspace = true }
+spl-token = { workspace = true }
+vault-core = { path = "../vault-core", optional = true }

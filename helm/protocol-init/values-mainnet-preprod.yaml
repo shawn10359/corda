@@ -1,0 +1,101 @@
+solana:
+  cluster: mainnet
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+initialize:
+  # The preprod parent vault init authority squad's vault PDA.
+  initAuthority: "BdVn1Xx72vtqY7F66xFuVh9ynH2uRsdpgMdP1W96mc5N"
+  # The preprod parent upgrade authority squad's vault PDA.
+  upgradeAuthority: "HG1zQi32yPe3wuDQJZdjywgLFakWjeDZX2BUDNgmQgnQ"
+  # The preprod DFNS treasury wallet.
+  sweepDestination: "EnHm8efNMSuHcakJenKMgb3tsvzjhSEg8Z8w4Njqeh3u"
+
+  vault:
+    # Circle's USDC on mainnet.
+    stablecoinMint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+
+    # Keep the URI public and stable before running initialize-vault; existing mints are
+    # not updated.
+    # Preprod runs on mainnet beside production, so its token must not share the
+    # production EPIC name or symbol. Keep these in step with the EPIC_TOKEN_*
+    # env in helm/corda-rr/values-mainnet-preprod.yaml.
+    vtokenName: "EPIC Preprod"
+    vtokenSymbol: "pEPIC"
+    vtokenUri: "https://app.preprod.mainnet.corda.xyz/metadata/epic.json"
+
+    initialConfig:
+      # Soft-launch fees (PROT-3226): mint free, 40 bps on redemption.
+      entryFeeBps: 0
+      exitFeeBps: 40
+      # 10% price tolerance
+      priceToleranceBps: 1000
+      # 1000 USDC. Atomic units, so 6 decimals.
+      minInvestment: 1000000000
+      # The preprod DFNS fee recipient wallet. The USDC token account is created by the
+      # deployment.
+      feeRecipientOwner: "E2bFBUWUsZhM2Y6bacf1rsYe9HWmhuiV9BDfidv8CFW9"
+      # Offramp wallet in preprod DFNS.
+      offrampDestinationOwner: "3HyJ7fJhXcS4MogLASDbMVJ3sKsKvQsAXZHua3Nvijyb"
+
+      vtokenOracle:
+        mode: chainlinkcache
+        # 4 days - the longest gap (weekend plus bank holidays) should be 3
+        stalenessThresholdSeconds: 345600
+        # EPIC price stream
+        feedId: "0x0009d635fba793d6a18ea5c69de09ce4a2ffe81dac5c55a004eb6849ee257c64"
+      stablecoinOracle:
+        mode: pyth
+        # About 5 minutes, should be plenty for an oracle updated every few seconds
+        stalenessThresholdSeconds: 300
+        # Pyth's USDC/USD feed. The account is a PDA of the feed id under the Pyth receiver,
+        # whose program id is the same on devnet and mainnet, so both networks read the same
+        # address.
+        feedId: "eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"
+        sourceAccount: "Dpw1EAVrSB1ibxiDQyTAW6Zip3J4Btk2x4SgApQCeFbX"
+
+  custodiedSigners:
+    # Curators1
+    transfer_to_tokenizer:
+      address: DqWgmdU6fQdPZWfNQNRvwcVDy9d3MftJFv2BYWGZnYzN
+    discard_deposit_snapshot:
+      address: DqWgmdU6fQdPZWfNQNRvwcVDy9d3MftJFv2BYWGZnYzN
+    # Curators2
+    settle_investment:
+      address: J8U6N1w4Q8etxTXKyNLCWKVgCuxm1b1MkGTGkxBoAr8A
+    reject_investment:
+      address: J8U6N1w4Q8etxTXKyNLCWKVgCuxm1b1MkGTGkxBoAr8A
+    create_deposit_snapshot:
+      address: J8U6N1w4Q8etxTXKyNLCWKVgCuxm1b1MkGTGkxBoAr8A
+    add_to_deposit_snapshot:
+      address: J8U6N1w4Q8etxTXKyNLCWKVgCuxm1b1MkGTGkxBoAr8A
+    seal_deposit_snapshot:
+      address: J8U6N1w4Q8etxTXKyNLCWKVgCuxm1b1MkGTGkxBoAr8A
+    # Compliance2
+    freeze_vtoken_account:
+      address: BQ995nYUNauH6PpjV7mrFqG9ogvuygfnWPLw3VfPK6J4
+    # Compliance3
+    thaw_vtoken_account:
+      address: 35DdLV3kYp9HWWp9t6MXbgk65hdUb3cgKqBbT4bQAQ2W
+    # Guardians1
+    engage_emergency_stop:
+      address: F8jGL2AXmXdLuAazgjhKatSq4ExUsJKqLAGGsrE4dV2z
+
+  squadsSigners:
+    update_vault_config:
+      # DFNS Operators Squad (Slow)
+      multisig: CWuAr8njVSP2TPa5BphSdSLE1dwDeqYCLo39DjeYMQ2i
+      vaultIndex: 0
+    pause:
+      # DFNS Operators Squad (Medium)
+      multisig: 6PSCjB7BJDgUxxEj2zY2TW2JWRftya4MJxkKMDV2DuqY
+      vaultIndex: 0
+    resume:
+      # DFNS Operators Squad (Medium)
+      multisig: 6PSCjB7BJDgUxxEj2zY2TW2JWRftya4MJxkKMDV2DuqY
+      vaultIndex: 0
+    lift_emergency_stop:
+      # DFNS Operators Squad (Fast)
+      multisig: F7EvcMcs3tsSxDkTCqA9kRmSB2cywwVmUZGhiNixH9Zi
+      vaultIndex: 0

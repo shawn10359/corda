@@ -1,0 +1,24 @@
+# The devnet-devtest deploy, via .cd/Jenkinsfile.deploy-services. Nothing about this
+# chart is environment-specific — base values.yaml already carries the image repository, and
+# the indexer has no ingress or Privy configuration — so the only delta is the Artifactory
+# image-pull secret.
+#
+# Selected by deploy-indexer-ingest.sh for `--environment devnet-devtest`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+database:
+  host: corda-protocol-devtest-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin

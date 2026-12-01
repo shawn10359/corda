@@ -1,0 +1,105 @@
+[versions]
+artifactory = "6.0.2"
+assertj = "3.27.7"
+awaitility = "4.3.0"
+caffeine = "3.3.0"
+checkstyle = "10.26.1"
+detekt = "2.0.0-alpha.3"
+errorprone-core = "2.50.0"
+errorprone-plugin = "5.1.0"
+flyway = "13.7.0"
+hikaricp = "7.1.0"
+jackson = "3.2.4"
+jib = "3.5.2"
+jooq = "3.21.8"
+jooq-docker = "9.0.5"
+json-unit = "5.1.2"
+jspecify = "1.0.1"
+junit = "6.1.0"
+kotlin = "2.4.20"
+kotlin-logging = "8.0.4"
+kotlinx-coroutines = "1.11.0"
+kotlinx-serialization = "1.11.0"
+ktor = "3.6.0"
+logback = "1.6.3"
+mockk = "1.14.2"
+netty = "4.2.19.Final"
+nullaway-core = "0.14.1"
+nullaway-plugin = "3.0.0"
+postgres-driver = "42.7.15"
+# The official postgres image tag every self-run database uses: the indexer tests, the smoke test
+# and the local scripts, which read it through postgres_image_tag in scripts/lib/common.sh. Keep the
+# major version on Azure Flexible Server's, set in corda-protocol-infra's modules/postgres.
+postgres-image = "16.15-alpine"
+sava-clients = "25.12.11"
+sava-core = "25.11.2"
+slf4j = "2.0.18"
+solana-java-codegen = "0.2.0"
+solana-toolkit = "1.1.2"
+spotless = "8.10.2"
+test-logger = "4.0.0"
+testcontainers = "2.0.5"
+versions = "0.64.0"
+
+[libraries]
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+awaitility-kotlin = { module = "org.awaitility:awaitility-kotlin", version.ref = "awaitility" }
+caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
+detekt-ktlint-wrapper = { module = "dev.detekt:detekt-rules-ktlint-wrapper", version.ref = "detekt" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone-core" }
+flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
+jackson-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
+jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
+json-unit-assertj = { module = "net.javacrumbs.json-unit:json-unit-assertj", version.ref = "json-unit" }
+jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-core = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+kotlin-logging-jvm = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlin-logging" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+ktor-client-cio-jvm = { module = "io.ktor:ktor-client-cio-jvm", version.ref = "ktor" }
+ktor-client-content-negotiation-jvm = { module = "io.ktor:ktor-client-content-negotiation-jvm", version.ref = "ktor" }
+ktor-client-core-jvm = { module = "io.ktor:ktor-client-core-jvm", version.ref = "ktor" }
+ktor-serialization-kotlinx-json-jvm = { module = "io.ktor:ktor-serialization-kotlinx-json-jvm", version.ref = "ktor" }
+ktor-server-content-negotiation-jvm = { module = "io.ktor:ktor-server-content-negotiation-jvm", version.ref = "ktor" }
+ktor-server-core-jvm = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
+ktor-server-cors-jvm = { module = "io.ktor:ktor-server-cors-jvm", version.ref = "ktor" }
+ktor-server-netty-jvm = { module = "io.ktor:ktor-server-netty-jvm", version.ref = "ktor" }
+ktor-server-resources-jvm = { module = "io.ktor:ktor-server-resources-jvm", version.ref = "ktor" }
+ktor-server-status-pages-jvm = { module = "io.ktor:ktor-server-status-pages-jvm", version.ref = "ktor" }
+ktor-server-test-host-jvm = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+nullaway-core = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway-core" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+netty-bom = { module = "io.netty:netty-bom", version.ref = "netty" }
+postgres-driver = { module = "org.postgresql:postgresql", version.ref = "postgres-driver" }
+sava-clients-spl = { module = "software.sava:idl-clients-spl", version.ref = "sava-clients" }
+sava-core = { module = "software.sava:sava-core", version.ref = "sava-core" }
+sava-rpc = { module = "software.sava:sava-rpc", version.ref = "sava-core" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
+solana-toolkit-core = { module = "com.r3.corda.lib.solana:corda-solana-core", version.ref = "solana-toolkit" }
+solana-toolkit-testing = { module = "com.r3.corda.lib.solana:corda-solana-testing", version.ref = "solana-toolkit" }
+testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
+testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+
+[plugins]
+artifactory = { id = "com.jfrog.artifactory", version.ref = "artifactory" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
+errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
+jib = { id = "com.google.cloud.tools.jib", version.ref = "jib" }
+jooq-docker = { id = "dev.monosoul.jooq-docker", version.ref = "jooq-docker" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+nullaway = { id = "net.ltgt.nullaway", version.ref = "nullaway-plugin" }
+solana-java-codegen = { id = "com.r3.solana.codegen", version.ref = "solana-java-codegen" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+test-logger = { id = "com.adarshr.test-logger", version.ref = "test-logger" }
+versions = { id = "com.github.ben-manes.versions", version.ref = "versions" }

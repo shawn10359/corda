@@ -1,0 +1,90 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "investor-records-migrations.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    # Kept after it finishes so its log can be read; replaced on the next deploy.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "investor-records-migrations.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: create-database
+          image: "{{ .Values.bootstrap.image.repository }}:{{ required "bootstrap.image.tag is required" .Values.bootstrap.image.tag }}"
+          imagePullPolicy: {{ .Values.bootstrap.image.pullPolicy }}
+          command: [psql, -v, ON_ERROR_STOP=1, -v, "db={{ .Values.database.name }}", -f, /bootstrap/create-database.sql]
+          env:
+            - name: PGHOST
+              value: {{ required "database.host is required" .Values.database.host | quote }}
+            - name: PGPORT
+              value: {{ .Values.database.port | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.database.maintenanceDatabase | quote }}
+            - name: PGSSLMODE
+              value: {{ required "database.sslmode is required" .Values.database.sslmode | quote }}
+            - name: PGUSER
+              value: {{ required "database.user is required" .Values.database.user | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.passwordSecretName }}
+                  key: {{ .Values.database.passwordSecretKey }}
+          resources:
+            {{- toYaml .Values.bootstrap.resources | nindent 12 }}
+          volumeMounts:
+            - name: migrations
+              mountPath: /bootstrap/create-database.sql
+              subPath: create-database.sql
+              readOnly: true
+      containers:
+        - name: flyway
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [migrate]
+          env:
+            - name: FLYWAY_URL
+              value: "jdbc:postgresql://{{ required "database.host is required" .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}?sslmode={{ required "database.sslmode is required" .Values.database.sslmode }}"
+            - name: FLYWAY_USER
+              value: {{ required "database.user is required" .Values.database.user | quote }}
+            - name: FLYWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.passwordSecretName }}
+                  key: {{ .Values.database.passwordSecretKey }}
+            - name: FLYWAY_LOCATIONS
+              value: filesystem:/flyway/sql
+            - name: FLYWAY_VALIDATE_MIGRATION_NAMING
+              value: "true"
+            - name: FLYWAY_CLEAN_DISABLED
+              value: "true"
+            - name: FLYWAY_CONNECT_RETRIES
+              value: "10"
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          # One subPath per file: a whole-ConfigMap mount adds ..data symlink directories, which
+          # Flyway's recursive scan would read as duplicate versions.
+          volumeMounts:
+            {{- range $path, $_ := .Files.Glob "migrations/*.sql" }}
+            - name: migrations
+              mountPath: /flyway/sql/{{ base $path }}
+              subPath: {{ base $path }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: migrations
+          configMap:
+            name: {{ .Release.Name }}

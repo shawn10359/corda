@@ -1,0 +1,23 @@
+{{- $vaultProgramId := include "protocol-common.deployAddress"
+      (dict "root" . "key" "vault-program" "override" .Values.gateway.attestation.vaultProgramId) -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "investor-gateway.fullname" . }}-config
+  labels:
+    {{- include "investor-gateway.labels" . | nindent 4 }}
+data:
+  investor-gateway.conf: |
+    include classpath("application")
+
+    gateway {
+      hypernative {
+        clientId = "{{ required "gateway.hypernative.clientId must be set" .Values.gateway.hypernative.clientId }}"
+        screenerPolicyId = "{{ required "gateway.hypernative.screenerPolicyId must be set" .Values.gateway.hypernative.screenerPolicyId }}"
+      }
+      attestation {
+        signerKeypairFile = "/etc/investor-gateway/attestation-signer.json"
+        expiresInSeconds = {{ required "gateway.attestation.expiresInSeconds must be set" .Values.gateway.attestation.expiresInSeconds | int64 }}
+        vaultProgramId = "{{ required "no vault-program in the protocol-deploy-addresses ConfigMap — set gateway.attestation.vaultProgramId to override" $vaultProgramId }}"
+      }
+    }

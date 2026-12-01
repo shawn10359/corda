@@ -1,0 +1,26 @@
+# The devnet-devtest deploy, via .cd/Jenkinsfile.deploy-services. Everything that
+# varies per deployment — vault program id, vault id, RPC endpoint, gateway URL — is passed
+# by deploy-investor-backend.sh at deploy time, and the Privy credentials come from a Secret
+# in the namespace, so the only delta here is the Artifactory image-pull secret.
+#
+# Selected by deploy-investor-backend.sh for `--environment devnet-devtest`.
+
+# This environment's helius-credentials Secret has no api-key yet, so the endpoint still
+# comes from its rpc-url and websocket-url keys. Set `solana.cluster: devnet` once it does.
+
+imagePullSecrets:
+  - name: artifactory-pull
+
+privy:
+  appId: "cmvl3h5m0013o0hl5gzep4dus"
+
+database:
+  host: corda-protocol-devtest-postgres.postgres.database.azure.com
+  sslmode: require
+  user: indexeradmin
+
+turnstile:
+  enabled: true
+  # Cloudflare's always-pass test secret reports every token as issued on example.com, never the
+  # real hostname: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  allowedHostnames: "example.com"

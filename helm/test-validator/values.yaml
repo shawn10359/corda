@@ -1,0 +1,54 @@
+replicaCount: 1
+
+image:
+  # Slim image carrying the solana-test-validator + solana binaries and the
+  # compiled localnet programs (see .ci/docker/test-validator/Dockerfile). tag is
+  # set at deploy time; values-local.yaml takes the repository down to the bare
+  # name, where the image is loaded into the cluster instead of pulled.
+  repository: protocol-deployment-devnet.software.r3.com/test-validator
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    memory: 2Gi
+    cpu: "1"
+  limits:
+    memory: 4Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+service:
+  type: ClusterIP
+  rpcPort: 8899
+  wsPort: 8900
+
+validator:
+  # The vault, oracle_wrapper and rbac program IDs to preload. These must match the keys the
+  # .so files baked into the image were built with, which are the localnet keypairs tracked
+  # under target/deploy, and the same ids Anchor.toml's [programs.localnet] and each
+  # program's declare_id! carry.
+  vaultProgramId: EMDZftqHQgUkj2WB5zGDsGdShWu2GKG8qkhq8AwwSGxa
+  oracleWrapperProgramId: HExrWEj2rBHut6KJjsRSmP1WxWA1BtVRmSf3FmPcJcob
+  rbacProgramId: 4nuAcGWtRWa6gTN1kc9jEX5u3HmbbnnZZ9u8wW8FKJPs
+  # Feature gates to leave off in genesis, as base58 ids. The validator otherwise activates every
+  # gate its own build knows and runs ahead of the clusters, behaving in ways none of them do.
+  # test-stack.sh renders this into a values file from scripts/inactive-solana-features.sh.
+  deactivateFeatures: []
+  # When set, all three programs load as upgradeable with this pubkey as their
+  # upgrade authority, each gaining a ProgramData account, instead of as plain
+  # --bpf-program entries. That is the shape a real deploy leaves behind, and what
+  # protocol-init needs at both ends: initialize_protocol_config proves ownership
+  # through the vault's ProgramData, and rotate-upgrade-authority moves all three.
+  # test-stack.sh sets this to the deploy authority it generated, which is the key a
+  # real deploy leaves the programs under too — so the deploy behaves the same either way.
+  programUpgradeAuthority: ""

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: test-validator
+description: Local Solana test validator with the vault and oracle_wrapper programs preloaded, for local Kubernetes dev (scripts/local-deploy.sh). Not used on AKS/devnet.
+type: application
+version: 0.1.0
+appVersion: "latest"

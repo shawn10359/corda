@@ -1,0 +1,15 @@
+apiVersion: v2
+name: indexer-ingest
+description: Runs the indexer ingest service.
+type: application
+version: 0.1.0
+appVersion: "latest"
+
+dependencies:
+  - name: protocol-common
+    version: 0.1.0
+    repository: "file://../protocol-common"
+  - name: jvm-common
+    version: 0.1.0
+    repository: "file://../jvm-common"
+
